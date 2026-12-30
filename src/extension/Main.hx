@@ -260,7 +260,18 @@ class Main {
             }
             FirefoxTabs.sendMessage(tab.id, {kind:"ai-lab-ping"}).then(function(response) {
                 if (response != null && response.kind == "ai-lab-pong") {
-                    check("chatgpt", response.composerFound == true ? "ok" : "warn", response.composerFound == true ? label + " · campo di input rilevato" : label + " · campo di input non rilevato");
+                    var state = switch (response.state) {
+                        case "idle": "inattiva";
+                        case "generating": "in elaborazione";
+                        case "draft": "bozza presente";
+                        default: "stato non riconosciuto";
+                    };
+                    if (response.composerFound == true) {
+                        check("chatgpt", response.state == "unknown" ? "warn" : "ok",
+                            label + " · " + response.selector + " · " + state);
+                    } else {
+                        check("chatgpt", "warn", label + " · campo di input non rilevato");
+                    }
                 } else {
                     check("chatgpt", "warn", "Tab raggiunta, risposta inattesa");
                 }

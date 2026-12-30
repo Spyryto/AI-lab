@@ -1,10 +1,7 @@
 package extension;
 
 import js.Browser;
-import js.html.ButtonElement;
 import js.html.Element;
-import js.html.HtmlElement;
-import js.html.TextAreaElement;
 import extension.Firefox.FirefoxMessages;
 import shared.ChatTarget;
 
@@ -16,7 +13,13 @@ class PageProbe {
         FirefoxMessages.addListener(function(message:Dynamic, _:Dynamic, respond:Dynamic->Void):Bool {
             switch (Reflect.field(message, "kind")) {
                 case "ai-lab-ping":
-                    respond({kind:"ai-lab-pong", composerFound:composer() != null});
+                    var composer = ChatComposer.find(Browser.document);
+                    respond({
+                        kind:"ai-lab-pong",
+                        composerFound:composer != null,
+                        selector:composer == null ? null : composer.selector,
+                        state:composer == null ? "unknown" : composer.state()
+                    });
                 case "ai-lab-cancel-notice":
                     if (message.attempt == activeAttempt) cancelled = true;
                     respond({kind:"ai-lab-cancelled"});
@@ -29,40 +32,28 @@ class PageProbe {
         });
     }
 
-    static function composer():Null<HtmlElement> {
-        return cast Browser.document.querySelector("#prompt-textarea");
-    }
-
-    static function sendButton():Null<ButtonElement> {
-        return cast Browser.document.querySelector("button[data-testid='send-button']");
-    }
-
-    static function generating():Bool {
-        return Browser.document.querySelector("[data-testid='stop-button']") != null;
-    }
-
-    // Only the input control is inspected, to avoid replacing an existing user draft.
-    // The conversation and model responses are never read.
-    static function draft(element:Element):String {
-        if (element.tagName == "TEXTAREA") return (cast element:TextAreaElement).value;
-        return StringTools.trim(element.textContent);
-    }
-
     static function notify(message:Dynamic, respond:Dynamic->Void):Void {
-        var input = composer();
-        var button = sendButton();
+        var composer = ChatComposer.find(Browser.document);
         var url:String = message.url;
         var text:String = message.text;
-        if (activeAttempt != null || ChatTarget.conversation(Browser.location.href) != url ||
-            input == null || generating() || draft(input) != "" ||
-            (button != null && !button.disabled)) {
-            respond({status:"blocked", reason:"Chat cambiata, occupata o con una bozza."});
+        var reason = if (activeAttempt != null) "Invio già in corso."
+            else if (ChatTarget.conversation(Browser.location.href) != url) "Conversazione cambiata."
+            else if (composer == null) "Campo di input non rilevato."
+            else switch (composer.state()) {
+                case "idle": null;
+                case "generating": "Chat in elaborazione.";
+                case "draft": "Bozza già presente.";
+                default: "Controlli del composer non riconosciuti.";
+            };
+        if (reason != null) {
+            respond({status:"blocked", reason:reason});
             return;
         }
         if (text == null || text == "") {
             respond({status:"blocked", reason:"Notifica vuota."});
             return;
         }
+        var input = composer.input;
         activeAttempt = message.attempt;
         cancelled = false;
         input.focus();
@@ -80,12 +71,13 @@ class PageProbe {
     }
 
     static function waitForSend(input:Element, url:String, text:String, respond:Dynamic->Void, remaining:Int):Void {
-        if (cancelled || ChatTarget.conversation(Browser.location.href) != url || composer() != input ||
-            generating() || draft(input) != text) {
+        var composer = ChatComposer.find(Browser.document);
+        if (cancelled || ChatTarget.conversation(Browser.location.href) != url || composer == null ||
+            composer.input != input || composer.generating() || composer.draft() != text) {
             finish(respond, "draft", "Chat o bozza cambiata, oppure invio sospeso.");
             return;
         }
-        var button = sendButton();
+        var button = composer.sendButton();
         if (button != null && !button.disabled && button.offsetWidth > 0) {
             button.click();
             finish(respond, "clicked", "");

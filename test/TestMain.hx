@@ -42,6 +42,7 @@ class TestMain {
         var report = Diagnostics.check(offline);
         check(report.codex.level == "ok" && report.repository.level == "ok", "diagnostica profilo Fake automatica");
         testChat();
+        ChatComposerTest.run(check);
         runSuccess();
     }
 
