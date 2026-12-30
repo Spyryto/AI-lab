@@ -10,6 +10,7 @@ import shared.Protocol.Response;
 class NativeHost {
     final runner:TaskRunner;
     final profiles:ProfileStore;
+    var pendingAssignment:Null<Request>;
     var pending = Buffer.alloc(0);
 
     public function new(runner:TaskRunner) {
@@ -54,12 +55,26 @@ class NativeHost {
             switch (request.kind) {
                 case RequestKind.Status: send(runner.snapshot());
                 case RequestKind.Receive:
+                    pendingAssignment = null;
                     var response = runner.snapshot("", "receive");
                     response.requestId = request.requestId;
                     try {
                         // Another sidebar may have started a task since the last status update.
                         if (response.locked || response.canCancel) throw "Runner occupato o bloccato.";
-                        response.assignment = Inbox.receive(request.config);
+                        var config = request.config;
+                        var origin = Inbox.originKey(config.directory);
+                        var assignment = Inbox.receive(config);
+                        if (origin != Inbox.originKey(config.directory)) throw "Origin cambiato durante la ricezione.";
+                        response.originKey = origin;
+                        response.alreadyStarted = runner.store.alreadyStarted(origin, assignment.id);
+                        response.assignment = assignment;
+                        // Only the validated fields can override the local profile.
+                        config.assignmentId = assignment.id;
+                        config.prompt = assignment.prompt;
+                        config.model = assignment.model;
+                        config.branch = assignment.branch;
+                        request.originKey = origin;
+                        pendingAssignment = request;
                     } catch (error:Dynamic) {
                         response.message = Std.string(error);
                     }
@@ -89,7 +104,15 @@ class NativeHost {
                         response.message = "Impossibile salvare profiles.json: " + Std.string(error);
                     }
                     send(response);
-                case RequestKind.Start: runner.start(request.config);
+                case RequestKind.StartAutomatic:
+                    var received = pendingAssignment;
+                    pendingAssignment = null;
+                    if (received == null || request.requestId == null || received.requestId != request.requestId ||
+                        received.originKey != request.originKey) throw "Ricezione non valida o scaduta.";
+                    runner.start(received.config, true, received.originKey);
+                case RequestKind.Start:
+                    pendingAssignment = null;
+                    runner.start(request.config, false, request.originKey);
                 case RequestKind.Cancel: runner.cancel();
                 case RequestKind.Acknowledge: runner.acknowledge();
                 case RequestKind.Diagnose:

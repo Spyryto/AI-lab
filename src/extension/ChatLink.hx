@@ -18,6 +18,13 @@ class ChatLink {
     var attempt = "";
     var cancelled = false;
     public var onChange:Void->Void = function() {};
+    public var onSuspend:Void->Void = function() {};
+    var autoStart = false;
+
+    public function setAutoStart(value:Bool):Void {
+        autoStart = value;
+        render();
+    }
     public var busy(get, never):Bool;
     function get_busy():Bool return sending;
     var sendingTarget:Null<ChatTarget>;
@@ -102,6 +109,7 @@ class ChatLink {
     }
 
     function suspend():Void {
+        onSuspend();
         enabled = false;
         cancelled = true;
         if (sending && sendingTarget != null) {
@@ -182,7 +190,7 @@ class ChatLink {
         checkbox().disabled = target == null || sending;
         button("chatBind").disabled = choices.length == 0 || sending;
         button("chatSend").disabled = target == null || notice.pending == null || sending;
-        button("chatSuspend").disabled = !enabled && !sending;
+        button("chatSuspend").disabled = !enabled && !sending && !autoStart;
         button("chatNew").disabled = sending;
         onChange();
     }

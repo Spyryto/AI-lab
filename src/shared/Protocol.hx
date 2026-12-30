@@ -69,6 +69,7 @@ typedef TaskState = {
 enum abstract RequestKind(String) to String {
     var Status = "status";
     var Start = "start";
+    var StartAutomatic = "start-automatic";
     var Cancel = "cancel";
     var Acknowledge = "acknowledge";
     var Diagnose = "diagnose";
@@ -79,6 +80,7 @@ enum abstract RequestKind(String) to String {
 }
 
 typedef Request = {
+    @:optional var originKey:String;
     var kind:RequestKind;
     @:optional var config:TaskConfig;
     @:optional var requestId:Int;
@@ -86,6 +88,8 @@ typedef Request = {
 }
 
 typedef Response = {
+    @:optional var alreadyStarted:Bool;
+    @:optional var originKey:String;
     var kind:String;
     var task:Null<TaskState>;
     var message:String;

@@ -1,8 +1,8 @@
-# AI-lab 0.1.8 — sviluppo
+# AI-lab 0.1.9 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica `ai-lab-windows-0.1.8` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
+1. Scarica `ai-lab-windows-0.1.9` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
 2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
@@ -40,7 +40,17 @@ Git aggiorna il riferimento locale `origin/runner-inbox` e legge il file diretta
 
 Attiva **Ricevi automaticamente** per controllare la stessa inbox ogni 15 secondi mentre la sidebar è aperta e il runner è connesso e inattivo. Il primo controllo avviene dopo 15 secondi. Se una ricezione è ancora in corso, la sidebar salta il controllo. Ricaricare la sidebar, cambiare profilo o directory o perdere la connessione disattiva l’opzione.
 
-Assegna un ID nuovo a ogni incarico. Per ciascuna directory la sidebar ricorda fino al ricaricamento gli ID già importati, anche manualmente. Se hai un incarico da avviare, modifiche manuali o una bozza JSON, la sidebar segnala il nuovo ID e conserva i campi. Per sostituirli, svuota l’eventuale campo JSON e premi **Ricevi incarico**. Dopo un avvio confermato, la sidebar può importare il prossimo ID se i campi sono rimasti invariati. **Codex parte solo quando premi Avvia**.
+Assegna un ID nuovo a ogni incarico. Per ciascuna directory la sidebar ricorda fino al ricaricamento gli ID già importati, anche manualmente. Se hai un incarico da avviare, modifiche manuali o una bozza JSON, la sidebar segnala il nuovo ID e conserva i campi. Per sostituirli, svuota l’eventuale campo JSON e premi **Ricevi incarico**. La sola ricezione richiede sempre **Avvia**.
+
+### Avvia automaticamente
+
+Aggiorna insieme estensione e native host. Con il runner libero e senza bozze, attiva prima **Ricevi automaticamente**, poi **Avvia automaticamente**. Conferma solo se ti fidi di chi può scrivere su `origin/runner-inbox` e autorizzi il consumo di token. La sidebar legge subito l’inbox e salta l’ID presente. Attendi la conferma di attivazione prima di pubblicare un nuovo ID. Se la prima lettura fallisce, verifica il file e riattiva l’opzione.
+
+Solo i controlli periodici successivi possono avviare nuovi incarichi validati. Restano invariati profilo, directory ed eseguibile. Bozze, JSON da importare, invio di notifiche, task attivi e stati incerti bloccano l’avvio. Per un ID segnalato durante una modifica usa i controlli manuali. Dopo uno stato sconosciuto, verifica il processo e completa un avvio manuale prima di riattivare l’automazione.
+
+Il native host registra i tentativi prima di preparare Codex, inclusi quelli manuali con ID inbox. I file in `~/.ai-lab/inbox/` identificano la coppia URL di origin e ID. I cloni con lo stesso URL condividono il registro sullo stesso account locale. Errori e riavvii non cancellano i tentativi. Puoi ripetere un avvio manualmente. Cambiare URL o eliminare il registro può perdere questa protezione.
+
+**Sospendi automazione** e **Interrompi Codex** disattivano anche l’avvio automatico. Puoi lasciare attiva la sola ricezione. L’autorizzazione decade se disattivi la ricezione, ricarichi la sidebar, cambi profilo, directory o eseguibile, oppure perdi la connessione.
 
 ## Profili e connessioni
 

@@ -153,6 +153,23 @@ class TestMain {
         check(received.id == "lab-17" && received.prompt == "Verifica\nè" &&
             received.model == "demo" && received.branch == "mvp/test", "ricezione da origin");
         check(task.directory == repository && !Reflect.hasField(received, "directory"), "solo campi autorizzati");
+        var originKey = Inbox.originKey(repository);
+        var archive = Path.join(root, "inbox-history");
+        task.prompt = received.prompt;
+        task.codexPath = Path.join(root, "missing-cli.js");
+        for (automatic in [false, true]) {
+            task.assignmentId = automatic ? "auto" : "manual";
+            var failure = "";
+            try new TaskRunner(new TaskStore(archive)).start(task, automatic, originKey)
+            catch (error:Dynamic) failure = Std.string(error);
+            var reopened = new TaskStore(archive);
+            check(failure.indexOf("Codex non trovato") >= 0 && !reopened.locked() &&
+                reopened.alreadyStarted(Inbox.originKey(publisher), task.assignmentId), "tentativo persistente tra cloni dopo errore");
+            check(!reopened.alreadyStarted("other-origin", task.assignmentId), "ID distinto per origin");
+            try new TaskRunner(reopened).start(task, true, originKey)
+            catch (error:Dynamic) failure = Std.string(error);
+            check(failure.indexOf("già avviato") >= 0 && !reopened.locked(), "duplicato automatico respinto dal runner");
+        }
         check(git(repository, ["rev-parse", "HEAD"]) == head && git(repository, ["branch", "--show-current"]) == "main" &&
             git(repository, ["show", ":task.json"]) == "indice" && Fs.readFileSync(local, "utf8") == "bozza",
             "HEAD, ramo, indice e bozza invariati");
@@ -283,7 +300,8 @@ class TestMain {
                 } else if (response.kind == "receive") {
                     check(response.requestId == 43 && response.message == "" && response.assignment.id == "lab-17" &&
                         response.task == null && !response.locked, "ricezione via Native Messaging senza avvio");
-                    host.stdin.write(frame({kind:RequestKind.Start, config:config("native")}));
+                    host.stdin.write(frame({kind:RequestKind.StartAutomatic, originKey:response.originKey,
+                        requestId:43, config:config("ignored")}));
                 } else if (response.kind == "profiles") {
                     if (!profilesSaved) {
                         check(response.profiles == null && response.message == "", "archivio inizialmente vuoto");
@@ -303,6 +321,11 @@ class TestMain {
                     host.stdin.write(frame({kind:RequestKind.LoadProfiles}));
                 } else if (response.task == null) {
                     host.stdin.write(frame({kind:RequestKind.LoadProfiles}));
+                } else if (response.task.status != TaskStatus.Running && response.task.config.assignmentId == "lab-17") {
+                    check(response.task.status == TaskStatus.Succeeded && response.task.config.prompt == "Verifica\nè" &&
+                        response.task.config.codexPath == fakePath && response.task.config.model == "demo" &&
+                        response.task.config.directory == Path.join(root, "branch-repo"), "avvio nativo dalla ricezione validata");
+                    host.stdin.write(frame({kind:RequestKind.Start, config:config("native")}));
                 } else if (response.task.status != TaskStatus.Running) {
                     check(response.task.status == TaskStatus.Succeeded, "ciclo Native Messaging");
                     check(response.task.result == "Risultato: native", "risultato nativo");

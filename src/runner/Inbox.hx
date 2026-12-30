@@ -5,6 +5,15 @@ import shared.Protocol.Assignment;
 import shared.Protocol.TaskConfig;
 
 class Inbox {
+    public static function originKey(directory:String):String {
+        var result = Diagnostics.run("git", ["remote", "get-url", "origin"], directory);
+        if (result.status != 0 || result.stdout == null) throw "Origin non disponibile.";
+        // Keep credentials out of messages and filenames.
+        var url = ~/^(https?:\/\/)[^\/]*@/i.replace(StringTools.trim(result.stdout), "$1");
+        if (url == "") throw "Origin vuoto.";
+        return haxe.crypto.Sha256.encode(url);
+    }
+
     public static function receive(config:TaskConfig):Assignment {
         TaskRunner.validate(config, false);
         if (config.fake == true) throw "Seleziona un profilo Codex reale.";

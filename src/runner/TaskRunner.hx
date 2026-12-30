@@ -37,12 +37,12 @@ class TaskRunner {
         };
     }
 
-    public function start(config:TaskConfig):Void {
+    public function start(config:TaskConfig, automatic:Bool = false, ?originKey:String):Void {
         if (active != null || store.locked()) throw "Un task è già attivo o da verificare.";
         validate(config);
-        var prompt = RemoteBranches.prepare(config);
-        var command = CodexCommand.resolve(config);
-        var args = command.arguments(config);
+        var prompt:String;
+        var command:CodexCommand;
+        var args:Array<String>;
         var task:TaskState = {
             id:Crypto.randomUUID(), config:config, status:TaskStatus.Running,
             startedAt:Date.now().getTime(), durationMs:0, exitCode:null, threadId:null, usage:null,
@@ -50,6 +50,19 @@ class TaskRunner {
         };
         store.acquire(task.id);
         try {
+            if (automatic) {
+                store.requireKnownStatus();
+                if (config.assignmentId == null || originKey == null || config.fake == true)
+                    throw "Manca un incarico verificato.";
+            }
+            if (config.assignmentId != null) {
+                var origin = Inbox.originKey(config.directory);
+                if (originKey != null && originKey != origin) throw "Origin cambiato. Ricevi nuovamente l’incarico.";
+                store.recordStart(origin, config.assignmentId, automatic);
+            }
+            prompt = RemoteBranches.prepare(config);
+            command = CodexCommand.resolve(config);
+            args = command.arguments(config);
             store.initialize(task);
         } catch (error:Dynamic) {
             store.release(task.id);

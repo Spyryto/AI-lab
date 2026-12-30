@@ -28,6 +28,36 @@ class TaskStore {
 
     public function locked():Bool return Fs.existsSync(lockPath);
 
+    function marker(origin:String, assignment:String):String {
+        var key = haxe.crypto.Sha256.encode(Json.stringify([origin, assignment]));
+        return Path.join(root, "inbox", key);
+    }
+
+    public function alreadyStarted(origin:String, assignment:String):Bool {
+        return Fs.existsSync(marker(origin, assignment));
+    }
+
+    // Called with active.json held, before resolving the CLI. Even an empty
+    // marker left by a crash counts as an attempt. Never delete it on failure.
+    public function recordStart(origin:String, assignment:String, automatic:Bool):Void {
+        Fs.mkdirSync(Path.join(root, "inbox"), {recursive:true, mode:448});
+        var path = marker(origin, assignment);
+        try {
+            Fs.writeFileSync(path, "", {flag:"wx", mode:384});
+        } catch (error:Dynamic) {
+            if (Reflect.field(error, "code") != "EEXIST") throw error;
+            if (automatic) throw "Incarico già avviato. È possibile solo un nuovo avvio manuale.";
+        }
+    }
+
+    public function requireKnownStatus():Void {
+        // Our new lease hides the previous task from status().
+        if (!Fs.existsSync(latestPath)) return;
+        var previous = readTask(Fs.readFileSync(latestPath, "utf8"));
+        if (previous == null || ![TaskStatus.Succeeded, TaskStatus.Failed, TaskStatus.Interrupted].contains(previous.status))
+            throw "Stato precedente incerto. Avvio automatico bloccato.";
+    }
+
     public function acquire(id:String):Void {
         // An exclusive create prevents a second runner process from starting another task.
         try {

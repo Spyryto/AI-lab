@@ -39,6 +39,9 @@ class Main {
     static var pendingConfig:Null<String>;
     static var inboxTimer:Null<Int>;
     static var automaticRequest = false;
+    static var autoStart = false;
+    static var armedOrigin:Null<String>;
+    static var assignmentOrigin:Null<String>;
     static var discardReply = false;
     static var inboxTimedOut = false;
     static final receivedIds = new Map<String, Bool>();
@@ -60,11 +63,15 @@ class Main {
             button("refreshBranches").onclick = function(_) refreshBranches();
             button("receiveTask").onclick = function(_) requestAssignment();
             input("autoReceive").onchange = function(_) setAutoReceive(input("autoReceive").checked);
+            input("autoStart").onchange = function(_) changeAutoStart();
             branchSelect().onchange = function(_) {
                 draft = true;
                 settingsChanged();
             };
             input("model").addEventListener("input", function(_) draft = true);
+            for (id in ["codexPath", "cloud", "environment", "skipGitRepoCheck"]) {
+                element(id).addEventListener("input", function(_) disarm());
+            }
             input("directory").addEventListener("input", function(_) {
                 resetInbox();
                 setAssignmentId(null);
@@ -76,6 +83,7 @@ class Main {
             area("taskJson").oninput = function(_) controls();
             select().onchange = function(_) applyProfile(select().value);
             button("cancel").onclick = function(_) {
+                disarm();
                 if (Browser.window.confirm("Interrompere il processo Codex locale? Il task Cloud potrebbe continuare.")) send({kind:RequestKind.Cancel});
             };
             button("acknowledge").onclick = function(_) {
@@ -92,6 +100,7 @@ class Main {
                 controls();
             };
             chat = new ChatLink();
+            chat.onSuspend = disarm;
             chat.onChange = controls;
             loadProfiles();
             connect();
@@ -311,7 +320,8 @@ class Main {
         };
     }
 
-    static function setAssignmentId(id:Null<String>):Void {
+    static function setAssignmentId(id:Null<String>, ?origin:String):Void {
+        assignmentOrigin = origin;
         assignmentId = id;
         text("assignmentId", id == null ? "" : "ID incarico: " + id);
     }
@@ -323,6 +333,7 @@ class Main {
     }
 
     static function setAutoReceive(enabled:Bool):Void {
+        disarm();
         if (inboxTimer != null) Browser.window.clearInterval(inboxTimer);
         inboxTimer = null;
         input("autoReceive").checked = enabled;
@@ -330,6 +341,34 @@ class Main {
         if (enabled) inboxTimer = Browser.window.setInterval(function() {
             if (inboxTimer != null && !chat.busy) requestAssignment(true);
         }, 15000);
+        controls();
+    }
+
+    static function disarm():Void {
+        if (autoStart && automaticRequest) discardReply = true;
+        autoStart = false;
+        armedOrigin = null;
+        input("autoStart").checked = false;
+        chat.setAutoStart(false);
+        text("autoStartStatus", "");
+    }
+
+    static function knownIdle(response:Response):Bool {
+        return response != null && response.locked == false && response.canCancel == false &&
+            (response.task == null || [TaskStatus.Succeeded, TaskStatus.Failed, TaskStatus.Interrupted].contains(response.task.status));
+    }
+
+    static function changeAutoStart():Void {
+        if (!input("autoStart").checked || input("autoStart").disabled ||
+            !Browser.window.confirm("Mi fido dell’inbox origin/runner-inbox in " + input("directory").value +
+                " e autorizzo l’avvio dei nuovi incarichi Codex con consumo di token. Confermo?")) {
+            disarm();
+            return;
+        }
+        autoStart = true;
+        chat.setAutoStart(true);
+        text("autoStartStatus", "Verifica dell’incarico iniziale…");
+        requestAssignment(true);
     }
 
     static function requestAssignment(automatic:Bool = false):Void {
@@ -358,6 +397,24 @@ class Main {
         var unchanged = pendingConfig == Json.stringify(readConfig());
         pendingConfig = null;
         var task = response.assignment;
+        if (autoStart && automaticRequest && !discardReply) {
+            if (!runnerIdle() || !knownIdle(current) || !knownIdle(response) || inboxTimedOut ||
+                response.message != "" || task == null || response.originKey == null || response.alreadyStarted == null ||
+                (armedOrigin != null && armedOrigin != response.originKey)) {
+                disarm();
+                inboxNotice("Avvio automatico sospeso. " + response.message);
+                return;
+            }
+            if (armedOrigin == null || response.alreadyStarted == true) {
+                // Establish the baseline even when this ID has already been imported.
+                armedOrigin = response.originKey;
+                receivedIds.set(assignmentKey(task.id), true);
+                text("autoStartStatus", "Avvio automatico attivo per i nuovi ID.");
+                inboxNotice("ID escluso dall’avvio automatico: " + task.id);
+                controls();
+                return;
+            }
+        }
         if (discardReply || !runnerIdle()) {
             controls();
             return;
@@ -368,7 +425,8 @@ class Main {
             inboxNotice(response.message == "" ? "Incarico mancante." : response.message);
         } else if (automaticRequest && receivedIds.exists(assignmentKey(task.id))) {
             inboxNotice("Nessun nuovo incarico.");
-        } else if (automaticRequest && (draft || !unchanged || hasJsonDraft())) {
+        } else if (automaticRequest && (draft || !unchanged || hasJsonDraft() || chat.busy)) {
+            if (autoStart) receivedIds.set(assignmentKey(task.id), true);
             inboxNotice("Nuovo incarico disponibile (" + task.id + "). Premi Ricevi incarico per sostituire i campi.");
         } else if (!unchanged || hasJsonDraft()) {
             text("inboxStatus", "Campi modificati durante la ricezione. Riprova.");
@@ -376,11 +434,16 @@ class Main {
             area("prompt").value = task.prompt;
             input("model").value = task.model;
             resetBranches(task.branch);
-            setAssignmentId(task.id);
+            setAssignmentId(task.id, response.originKey);
             receivedIds.set(assignmentKey(task.id), true);
             draft = true;
             settingsChanged();
-            text("inboxStatus", "Controlla l’incarico prima di premere Avvia.");
+            if (automaticRequest && autoStart) {
+                text("inboxStatus", "Avvio automatico richiesto per " + task.id);
+                start(true);
+            } else {
+                text("inboxStatus", "Controlla l’incarico prima di premere Avvia.");
+            }
         }
         controls();
     }
@@ -535,7 +598,7 @@ class Main {
         });
     }
 
-    static function start():Void {
+    static function start(automatic:Bool = false):Void {
         previousTaskId = current == null || current.task == null ? null : current.task.id;
         startPending = true;
         text("error", "");
@@ -543,7 +606,8 @@ class Main {
         var config = readConfig();
         submittedConfig = Json.stringify(config);
         if (assignmentId != null) config.assignmentId = assignmentId;
-        send({kind:RequestKind.Start, config:config});
+        if (automatic) send({kind:RequestKind.StartAutomatic, requestId:inboxRequestId, originKey:armedOrigin});
+        else send({kind:RequestKind.Start, config:config, originKey:assignmentOrigin});
     }
 
     static function send(request:Request):Void {
@@ -580,6 +644,8 @@ class Main {
         }
         startPending = false;
         current = response;
+        if (autoStart && (response.kind == "error" || (response.task != null &&
+            [TaskStatus.Unknown, TaskStatus.Interrupted, TaskStatus.Failed].contains(response.task.status)))) disarm();
         check("runner", "ok", "Host locale connesso");
         if (response.kind == "diagnostics" && response.requestId == pendingDiagnosticId) diagnosing = false;
         if (response.kind == "diagnostics" && response.diagnostics != null && response.requestId == diagnosticId) {
@@ -671,6 +737,8 @@ class Main {
         button("receiveTask").disabled = !canReceive(config) || hasJsonDraft();
         input("autoReceive").disabled = !connected || !profilesReady || diskProfilesLoading ||
             config.fake == true || StringTools.trim(config.directory) == "";
+        input("autoStart").disabled = !autoStart && (inboxTimer == null || !canReceive(config) ||
+            !knownIdle(current) || chat.busy || draft || hasJsonDraft());
         select().disabled = !profilesReady || diskProfilesLoading;
         button("saveProfile").disabled = !profilesReady || diskProfilesLoading;
         button("deleteProfile").disabled = !profilesReady || diskProfilesLoading;

@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <span class="version">0.1.8</span>
+    <span class="version">0.1.9</span>
   </header>
   <section>
     <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
@@ -72,6 +72,8 @@
     <h2>Incarico</h2>
     <button id="receiveTask">Ricevi incarico</button>
     <label class="check"><input type="checkbox" id="autoReceive" autocomplete="off"> Ricevi automaticamente</label>
+    <label class="check"><input type="checkbox" id="autoStart" autocomplete="off"> Avvia automaticamente</label>
+    <div id="autoStartStatus" role="status"></div>
     <div id="inboxStatus" role="status"></div>
     <div id="assignmentId"></div>
     <label for="prompt" class="visually-hidden">Testo da inviare a Codex</label>

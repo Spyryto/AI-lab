@@ -23,7 +23,12 @@ class SidebarInboxTest {
         }
         var tick:Void->Void = null;
         var timeout:Void->Void = null;
+        var consent = false;
         var window = {
+            confirm:function(message:String) {
+                check(message.indexOf("origin") >= 0 && message.indexOf("token") >= 0, "consenso esplicito");
+                return consent;
+            },
             document:{
                 getElementById:field,
                 createElement:function(_):Dynamic return {},
@@ -62,15 +67,20 @@ class SidebarInboxTest {
         function state(locked:Bool, ?task:Dynamic) {
             reply({kind:"state", locked:locked, canCancel:task != null, task:task, message:""});
         }
-        function receive(id:String) {
+        function receive(id:String, alreadyStarted:Bool = false) {
             var last = messages[messages.length - 1];
             check(last.kind == RequestKind.Receive, "richiesta di ricezione");
             reply({kind:"receive", requestId:last.requestId, message:"",
+                originKey:"repo-key", alreadyStarted:alreadyStarted, locked:false, canCancel:false, task:null,
                 assignment:{id:id, prompt:id, model:"model", branch:""}});
         }
         function enable() {
             field("autoReceive").checked = true;
             field("autoReceive").onchange(null);
+        }
+        function arm() {
+            field("autoStart").checked = true;
+            field("autoStart").onchange(null);
         }
         state(false);
         reply({kind:"profiles", message:""});
@@ -117,6 +127,35 @@ class SidebarInboxTest {
         enable();
         receive("C");
         check(field("prompt").value == "B", "disattivazione invalida la richiesta in corso");
+        check(!field("autoStart").checked, "ricezione separata dall’avvio");
+        arm();
+        check(!field("autoStart").checked, "consenso negato");
+        consent = true;
+        arm();
+        receive("existing");
+        tick();
+        receive("existing");
+        tick();
+        receive("manual-before-reload", true);
+        check(field("prompt").value == "B", "esclusi ID iniziale e avvio persistente");
+        tick();
+        field("taskJson").value = "{}";
+        receive("json");
+        check(field("prompt").value == "B", "JSON non importato protetto");
+        field("taskJson").value = "";
+        tick();
+        receive("new");
+        var automatic = messages[messages.length - 1];
+        check(automatic.kind == RequestKind.StartAutomatic && automatic.originKey == "repo-key" &&
+            automatic.requestId == messages[messages.length - 2].requestId, "avvio della sola ricezione validata");
+        state(true, {id:"third", status:"running", config:start.config, result:"", durationMs:0, detail:""});
+        state(false);
+        tick();
+        field("chatSuspend").onclick(null);
+        receive("suspended");
+        check(!field("autoStart").checked && field("prompt").value == "new", "sospensione durante la ricezione");
+        arm();
+        receive("baseline");
         field("model").value = "manual";
         field("model").edit();
         tick();
