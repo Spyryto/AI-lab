@@ -39,6 +39,7 @@ class Main {
             button("start").onclick = function(_) start();
             button("refresh").onclick = function(_) send({kind:RequestKind.Status});
             button("verify").onclick = function(_) diagnose();
+            button("chatTune").onclick = function(_) checkPage(true);
             button("saveProfile").onclick = function(_) saveProfile();
             button("deleteProfile").onclick = function(_) deleteProfile();
             button("importTask").onclick = function(_) importTask();
@@ -242,7 +243,8 @@ class Main {
         }, 65000);
     }
 
-    static function checkPage():Void {
+    static function checkPage(?tuning:Bool = false):Void {
+        if (tuning) text("chatTuning", "Verifica…");
         var bound = chat.target;
         var label = bound == null ? "Tab attiva" : "Chat collegata";
         check("chatgpt", "idle", "Verifica " + label + "…");
@@ -252,14 +254,17 @@ class Main {
             var tab = tabs.length == 0 ? null : tabs[0];
             if (tab == null || tab.id == null || tab.url == null || !StringTools.startsWith(tab.url, "https://chatgpt.com/")) {
                 check("chatgpt", "warn", "Apri una tab ChatGPT e premi Verifica");
+                if (tuning) text("chatTuning", "Nessuna tab ChatGPT disponibile.");
                 return null;
             }
             if (bound != null && !bound.matches(tab.id, tab.url)) {
                 check("chatgpt", "warn", "Conversazione cambiata: collega nuovamente la chat");
+                if (tuning) text("chatTuning", "Conversazione cambiata.");
                 return null;
             }
-            FirefoxTabs.sendMessage(tab.id, {kind:"ai-lab-ping"}).then(function(response) {
+            FirefoxTabs.sendMessage(tab.id, {kind:"ai-lab-ping", tuning:tuning}).then(function(response) {
                 if (response != null && response.kind == "ai-lab-pong") {
+                    if (tuning) text("chatTuning", response.tuning == null ? "Composer non rilevato." : Json.stringify(response.tuning, null, "  "));
                     var state = switch (response.state) {
                         case "idle": "inattiva";
                         case "generating": "in elaborazione";
@@ -274,15 +279,18 @@ class Main {
                     }
                 } else {
                     check("chatgpt", "warn", "Tab raggiunta, risposta inattesa");
+                    if (tuning) text("chatTuning", "Risposta inattesa.");
                 }
                 return null;
             }, function(_) {
                 check("chatgpt", "warn", "Ricarica la tab ChatGPT e riprova");
+                if (tuning) text("chatTuning", "Ricarica la tab ChatGPT e riprova.");
                 return null;
             });
             return null;
         }, function(_) {
             check("chatgpt", "error", "Impossibile verificare la tab attiva");
+            if (tuning) text("chatTuning", "Tab non raggiungibile.");
             return null;
         });
     }

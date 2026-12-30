@@ -8,18 +8,30 @@ import js.html.TextAreaElement;
 class ChatComposer {
     public final input:HtmlElement;
     public final selector:String;
+    public final rootSelector:Null<String>;
+    static final VOICE_BUTTON = "button[type='button'][aria-label='Start Voice'], button[type='button'][aria-label='Avvia Voce']";
     final root:Null<HtmlElement>;
 
     function new(input:HtmlElement, selector:String) {
         this.input = input;
         this.selector = selector;
-        // The composer controls are five ancestors above ProseMirror in the tested UI.
-        var parent = input;
-        for (_ in 0...5) {
-            if (parent == null) break;
-            parent = cast parent.parentElement;
+        // Semantic containers survive changes to the number of intermediate elements.
+        var scope = "[data-composer-body]";
+        var parent:Null<HtmlElement> = cast input.closest(scope);
+        if (parent == null) {
+            scope = "[data-composer-footer-responsive]";
+            parent = cast input.closest(scope);
+        }
+        if (parent == null) {
+            scope = "5 antenati (fallback)";
+            parent = input;
+            for (_ in 0...5) {
+                if (parent == null) break;
+                parent = cast parent.parentElement;
+            }
         }
         root = parent == null || parent.tagName == "BODY" || parent.tagName == "HTML" ? null : parent;
+        rootSelector = root == null ? null : scope;
     }
 
     public static function find(document:Document):Null<ChatComposer> {
@@ -68,15 +80,33 @@ class ChatComposer {
         if (draft() != "") return "draft";
         if (root.querySelector("button[type='submit']:not([disabled]), button[data-testid='send-button']:not([disabled])") != null)
             return "unknown";
-        if (button("button[type='button'][aria-label='Start Voice']") != null) return "idle";
+        if (button(VOICE_BUTTON) != null) return "idle";
         // Some layouts show a disabled send button instead of the voice control.
         var disabledSend = button("button[data-testid='send-button']");
         if (disabledSend != null && disabledSend.disabled) return "idle";
         return "unknown";
     }
 
+    // Explicit tuning report: attributes of composer buttons only, no conversation or draft.
+    public function tuning():Dynamic {
+        var buttons:Array<Dynamic> = [];
+        if (root != null) {
+            var elements = root.querySelectorAll("button");
+            for (index in 0...elements.length) {
+                var item:ButtonElement = cast elements.item(index);
+                buttons.push({
+                    type:item.type,
+                    label:item.getAttribute("aria-label"),
+                    testId:item.getAttribute("data-testid"),
+                    disabled:item.disabled
+                });
+            }
+        }
+        return {selector:selector, root:rootSelector, state:state(), buttons:buttons};
+    }
+
     function hasControls():Bool {
-        return generating() || sendButton() != null || button("button[type='button'][aria-label='Start Voice']") != null;
+        return generating() || sendButton() != null || button(VOICE_BUTTON) != null;
     }
 
     function button(selector:String):Null<ButtonElement> {

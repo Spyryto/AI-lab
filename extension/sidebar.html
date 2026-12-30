@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <span class="version">0.1.3</span>
+    <span class="version">0.1.4</span>
   </header>
   <section>
     <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
@@ -20,6 +20,11 @@
       <dt>Repository</dt><dd id="repositoryCheck" data-level="idle">Da verificare</dd>
       <dt>ChatGPT</dt><dd id="chatgptCheck" data-level="idle">Da verificare</dd>
     </dl>
+    <details>
+      <summary>Tuning ChatGPT</summary>
+      <button id="chatTune">Rileva controlli</button>
+      <pre id="chatTuning"></pre>
+    </details>
     <button id="connect">Riconnetti runner</button>
   </section>
   <section>

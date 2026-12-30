@@ -1,8 +1,8 @@
-# AI-lab 0.1.3 — sviluppo
+# AI-lab 0.1.4 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica `ai-lab-windows-0.1.3` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
+1. Scarica `ai-lab-windows-0.1.4` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
 2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
@@ -23,6 +23,10 @@ Seleziona **Fake Codex · offline**, lascia la directory vuota e premi **Avvia**
 - **Verifica:** controlla la connessione Native Messaging, `codex --version`, `codex exec --help`, `codex login status` (credenziali presenti, non un test del servizio), Git locale e `origin` con una lettura a timeout. Nessuna richiesta a un modello. La verifica ChatGPT riguarda la conversazione collegata, oppure la tab attiva.
 - **Consenti directory non Git:** opzione esplicita per `--skip-git-repo-check`, solo se supportata dalla CLI.
 - **Importa incarico JSON:** incolla `{"prompt":"…","model":"…"}`. Applica prompt e modello al profilo selezionato, senza avviarlo. Il modello deve essere supportato dall'account/CLI; stringa vuota = default. ChatGPT può preparare questo JSON senza che l'estensione legga la conversazione.
+
+## Tuning ChatGPT
+
+Se i controlli non vengono riconosciuti, apri **Tuning ChatGPT → Rileva controlli** nella sidebar. Il report contiene selettore del composer, contenitore, stato e attributi dei pulsanti; non contiene conversazione o testo della bozza. Puoi copiarlo per aggiornare l'adattatore senza ispezionare manualmente il DOM.
 
 ## Collegare ChatGPT
 

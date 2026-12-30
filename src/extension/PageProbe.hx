@@ -18,7 +18,8 @@ class PageProbe {
                         kind:"ai-lab-pong",
                         composerFound:composer != null,
                         selector:composer == null ? null : composer.selector,
-                        state:composer == null ? "unknown" : composer.state()
+                        state:composer == null ? "unknown" : composer.state(),
+                        tuning:message.tuning == true && composer != null ? composer.tuning() : null
                     });
                 case "ai-lab-cancel-notice":
                     if (message.attempt == activeAttempt) cancelled = true;

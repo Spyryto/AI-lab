@@ -7,15 +7,19 @@ class ChatComposerTest {
         var voice = makeButton();
         var submit = makeButton();
         var stop = makeButton();
+        var voiceLabel = "Avvia Voce";
         var idle = true;
         var generating = false;
         var sending = false;
         var container:Dynamic = editor;
         for (_ in 0...5) container = container.parentElement;
+        // The semantic body is supplied by the markup, not by a fixed depth.
+        editor.closest = function(selector:String):Dynamic return selector == "[data-composer-body]" ? container : null;
 
         function controls(selector:String):Array<Dynamic> {
+            if (selector == "button") return [voice];
             if (selector.indexOf(":not([disabled])") >= 0) return sending ? [submit] : [];
-            if (selector.indexOf("[aria-label='Start Voice']") >= 0) return idle ? [voice] : [];
+            if (selector.indexOf("[aria-label='" + voiceLabel + "']") >= 0) return idle ? [voice] : [];
             if (selector.indexOf("[aria-label='Stop']") >= 0) return generating ? [stop] : [];
             if (selector.indexOf("button[type='submit']") >= 0) return sending ? [submit] : [];
             return [];
@@ -31,6 +35,11 @@ class ChatComposerTest {
         };
         var composer = ChatComposer.find(cast document);
         check(composer != null && composer.selector == ".ProseMirror", "composer ProseMirror");
+        check(composer.rootSelector == "[data-composer-body]", "contenitore semantico");
+        check(composer.state() == "idle", "Avvia Voce identifica chat inattiva");
+        var report:Dynamic = composer.tuning();
+        check(report.buttons.length == 1 && report.buttons[0].label == "Avvia Voce", "report tuning attributi pulsante");
+        voiceLabel = "Start Voice";
         check(composer.state() == "idle", "Start Voice identifica chat inattiva");
         editor.textContent = "bozza dell'utente";
         check(composer.state() == "draft", "bozza esistente non sovrascritta");
@@ -59,12 +68,16 @@ class ChatComposerTest {
         }
         return {
             tagName:"DIV", offsetWidth:100, offsetHeight:20,
-            textContent:"", isContentEditable:true, parentElement:parent
+            textContent:"", isContentEditable:true, parentElement:parent,
+            closest:function(_:String):Dynamic return null
         };
     }
 
     static function makeButton():Dynamic {
-        return {offsetWidth:30, offsetHeight:30, disabled:false};
+        return {
+            offsetWidth:30, offsetHeight:30, disabled:false, type:"button",
+            getAttribute:function(name:String):Null<String> return name == "aria-label" ? "Avvia Voce" : null
+        };
     }
 
     static function nodeList(items:Array<Dynamic>):Dynamic {
