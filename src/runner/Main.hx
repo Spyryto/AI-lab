@@ -13,6 +13,11 @@ class Main {
                 Install.run(args[1] == "--sidebar-closed");
                 return;
             }
+            if (args[0] == "update") {
+                if (args.length > 1 && (args.length != 2 || args[1] != "--check")) throw "Uso: update [--check]";
+                Updater.run(args[1] == "--check");
+                return;
+            }
             var runner = new TaskRunner(new TaskStore());
             switch (args[0]) {
                 case "native":
@@ -36,7 +41,7 @@ class Main {
                     runner.acknowledge();
                     Process.stdout.write("Lock rilasciato.\n");
                 default:
-                    Process.stdout.write("Uso: node runner.js start config.json | status | result | acknowledge --confirmed | install --sidebar-closed\n");
+                    Process.stdout.write("Uso: node runner.js start config.json | status | result | acknowledge --confirmed | update [--check] | install --sidebar-closed\n");
             }
         } catch (error:Dynamic) {
             Process.stderr.write(Std.string(error) + "\n");

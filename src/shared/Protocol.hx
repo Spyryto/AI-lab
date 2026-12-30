@@ -67,6 +67,7 @@ typedef TaskState = {
 }
 
 enum abstract RequestKind(String) to String {
+    var CheckUpdate = "check-update";
     var Status = "status";
     var Start = "start";
     var StartAutomatic = "start-automatic";

@@ -6,7 +6,7 @@ import runner.Node.Path;
 // Only these files cross the boundary from an extracted package to the user install.
 class Payload {
     public static final files = [
-        "install.bat", "USAGE.md", "runner.js", "diagnostics/fake-codex.js",
+        "install.bat", "update.bat", "USAGE.md", "runner.js", "diagnostics/fake-codex.js",
         "extension/manifest.json", "extension/sidebar.html", "extension/sidebar.css",
         "extension/sidebar.js", "extension/page-probe.js"
     ];

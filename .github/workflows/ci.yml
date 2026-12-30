@@ -34,6 +34,7 @@ jobs:
       - name: Compile
         run: haxe build.hxml
       # The fake CLI exercises the JSONL stream and subprocess lifecycle offline.
+      # Release fixtures simulate GitHub and registration failures without network or registry writes.
       - name: Test
         run: node build/test.js
       # Haxe also writes release assets to build/release, outside the uploaded directory.

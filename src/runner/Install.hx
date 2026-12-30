@@ -23,11 +23,27 @@ class Install {
             ?promote:(String, String)->Void):String {
         var target = Path.join(store.root, "install");
         if (Path.resolve(source) == Path.resolve(target)) throw "Eseguire install.bat dal nuovo pacchetto estratto.";
+        return install(store, registerHost, stage -> Payload.copy(stage, file -> Path.join(source, file)), promote);
+    }
+
+    public static function applyRelease(payload:tooling.VerifiedPackage, store:TaskStore, current:String,
+            ?registerHost:String->Void):String {
+        return install(store, registerHost == null ? register : registerHost, function(stage) {
+            // Another installer may have finished during confirmation or download.
+            if (Updater.installed(store) != current || !tooling.Release.newer(payload.version, current))
+                throw "Versione installata cambiata o aggiornamento non necessario.";
+            payload.extract(stage);
+        });
+    }
+
+    static function install(store:TaskStore, registerHost:String->Void, prepare:String->Void,
+            ?promote:(String, String)->Void):String {
+        var target = Path.join(store.root, "install");
         var lock = store.installLock();
         Fs.writeFileSync(lock, Std.string(Process.pid), {flag:"wx", mode:384});
         try {
             store.requireIdleForInstall();
-            replace(source, target, registerHost, promote == null ? Fs.renameSync : promote);
+            replace(prepare, target, registerHost, promote == null ? Fs.renameSync : promote);
         } catch (error:Dynamic) {
             Fs.unlinkSync(lock);
             throw error;
@@ -36,7 +52,7 @@ class Install {
         return Path.join(target, "extension", "manifest.json");
     }
 
-    static function replace(source:String, target:String, registerHost:String->Void,
+    static function replace(prepare:String->Void, target:String, registerHost:String->Void,
             promote:(String, String)->Void):Void {
         var previous = Fs.existsSync(target);
         if (previous && !Fs.existsSync(Path.join(target, "native-host.json")))
@@ -49,7 +65,7 @@ class Install {
         var moved = false;
         var installed = false;
         try {
-            Payload.copy(stage, file -> Path.join(source, file));
+            prepare(stage);
             Payload.version(stage);
             writeHost(stage, target);
             if (previous) {

@@ -57,6 +57,10 @@ class Main {
             button("connect").onclick = function(_) connect();
             button("start").onclick = function(_) start();
             button("refresh").onclick = function(_) send({kind:RequestKind.Status});
+            button("checkUpdate").onclick = function(_) {
+                text("updateStatus", port == null ? "Connetti il runner." : "Verifica in corso…");
+                send({kind:RequestKind.CheckUpdate});
+            };
             button("verify").onclick = function(_) diagnose();
             button("chatTune").onclick = function(_) checkPage(true);
             button("saveProfile").onclick = function(_) saveProfile();
@@ -622,6 +626,10 @@ class Main {
 
     static function render(response:Response):Void {
         connected = true;
+        if (response.kind == "update") {
+            text("updateStatus", response.message);
+            return;
+        }
         if (response.kind == "profiles") {
             receiveProfiles(response);
             return;

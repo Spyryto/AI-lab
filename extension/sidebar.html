@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <span class="version">0.1.10</span>
+    <span class="version">0.1.11</span>
   </header>
   <section>
     <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
@@ -20,6 +20,14 @@
       <dt>Repository</dt><dd id="repositoryCheck" data-level="idle">Da verificare</dd>
       <dt>ChatGPT</dt><dd id="chatgptCheck" data-level="idle">Da verificare</dd>
     </dl>
+    <details>
+      <summary>Aggiornamenti</summary>
+      <button id="checkUpdate">Controlla su GitHub</button>
+      <p id="updateStatus" role="status"></p>
+      <p>Termina i task, chiudi tutte le sidebar AI-lab e avvia
+        <code>%USERPROFILE%\.ai-lab\install\update.bat</code>.
+        Poi scegli Ricarica in about:debugging.</p>
+    </details>
     <details>
       <summary>Tuning ChatGPT</summary>
       <button id="chatTune">Rileva controlli</button>

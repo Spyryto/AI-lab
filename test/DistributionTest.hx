@@ -72,6 +72,10 @@ class DistributionTest {
         Fs.writeFileSync(Path.join(store.root, "latest.json"), id);
         Fs.writeFileSync(state, '{"status":"running"}');
         check(fails(update), "task running senza lock respinto");
+        Fs.writeFileSync(state, '{"status":"unknown"}');
+        check(fails(update), "stato incerto senza lock respinto");
+        Fs.writeFileSync(state, "{}");
+        check(fails(update), "stato incompleto respinto");
         Fs.writeFileSync(state, '{"status":"succeeded"}');
         check(fails(() -> Install.update(source, store, reject)) && Fs.readFileSync(script, "utf8") == "old",
             "rollback dopo registrazione fallita");
