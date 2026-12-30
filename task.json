@@ -1,0 +1,6 @@
+{
+  "id": "lab-018-smoke",
+  "prompt": "Conferma la versione del Task Runner sul ramo obiettivo e indica il commit verificato. Non modificare alcun file.",
+  "model": "",
+  "branch": "mvp/runner-firefox"
+}
