@@ -1,8 +1,8 @@
-# AI-lab 0.1.1 — sviluppo
+# AI-lab 0.1.2 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica `ai-lab-windows-dev` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
+1. Scarica `ai-lab-windows-0.1.2` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
 2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
@@ -11,7 +11,7 @@ Per aggiornare: chiudi la sidebar, scompatta il nuovo pacchetto in una cartella 
 
 Se Codex non viene rilevato, in Configurazione indica il percorso assoluto di `codex.js` (installazione npm) o `codex.exe`. Non usare i wrapper `.cmd`/`.bat`. Il runner verifica i flag con `codex exec --help`; il supporto Cloud, modello e ambiente dipende dalla CLI installata. Si usa l'autenticazione e la configurazione della CLI esistente.
 
-La versione temporanea va ricaricata dopo il riavvio di Firefox. Non è firmata. La verifica ChatGPT controlla solo la tab attiva e la presenza di un campo di input; non legge conversazioni né invia messaggi. Se necessario, ricarica la tab dopo aver installato l’estensione.
+La versione temporanea va ricaricata dopo il riavvio di Firefox. Non è firmata. La verifica ChatGPT controlla la chat collegata (altrimenti la tab attiva) e la presenza del campo di input. Se necessario, ricarica la tab dopo aver installato l’estensione.
 
 ## Test senza utilizzare Codex
 
@@ -20,9 +20,19 @@ Seleziona **Fake Codex · offline**, lascia la directory vuota e premi **Avvia**
 ## Profili e connessioni
 
 - **Codex locale / Cloud:** indica directory, eventuale eseguibile, modello e ambiente; usa **Salva profilo** per riutilizzare queste impostazioni. Il prompt non viene salvato nel profilo.
-- **Verifica:** controlla la connessione Native Messaging, `codex --version`, `codex exec --help`, `codex login status` (credenziali presenti, non un test del servizio), Git locale e `origin` con una lettura a timeout. Nessuna richiesta a un modello. La verifica ChatGPT riguarda la tab attiva.
+- **Verifica:** controlla la connessione Native Messaging, `codex --version`, `codex exec --help`, `codex login status` (credenziali presenti, non un test del servizio), Git locale e `origin` con una lettura a timeout. Nessuna richiesta a un modello. La verifica ChatGPT riguarda la conversazione collegata, oppure la tab attiva.
 - **Consenti directory non Git:** opzione esplicita per `--skip-git-repo-check`, solo se supportata dalla CLI.
 - **Importa incarico JSON:** incolla `{"prompt":"…","model":"…"}`. Applica prompt e modello al profilo selezionato, senza avviarlo. Il modello deve essere supportato dall'account/CLI; stringa vuota = default. ChatGPT può preparare questo JSON senza che l'estensione legga la conversazione.
+
+## Collegare ChatGPT
+
+1. Apri una conversazione esistente, selezionala nell'elenco e premi **Collega / trasferisci**.
+2. Attiva **Notifica automaticamente a fine task** se vuoi ricevere il messaggio nella chat; altrimenti usa **Invia notifica** alla conclusione.
+3. Avvia il task (per provare, usa Fake Codex).
+
+Cambiare tab o finestra non sposta il collegamento. Se la chat viene chiusa o cambia URL, il runner non invia altrove. Per trasferirlo, aggiorna l'elenco, seleziona la nuova chat e collegala; l'invio automatico torna disattivato. **Nuova chat** apre una tab: avvia la conversazione e collegala esplicitamente. Non viene rilevato automaticamente il limite di lunghezza della chat.
+
+**Sospendi automazione** non interrompe Codex; **Interrompi Codex** arresta il processo locale (Cloud potrebbe continuare). Un invio già effettuato non può essere ritirato. Le notifiche sono solo per task avviati dalla sidebar corrente e conclusi con stato certo; non includono il prompt, il risultato o il contenuto della conversazione. Se il campo contiene una bozza o la chat sta generando, l'invio è bloccato. Se il pulsante d'invio non è riconosciuto, controlla la bozza e invia manualmente. Il click non garantisce la consegna. L'autorizzazione automatica non sopravvive alla chiusura della sidebar.
 
 ## Stato e log
 

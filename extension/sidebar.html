@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <span class="version">0.1.1</span>
+    <span class="version">0.1.2</span>
   </header>
   <section>
     <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
@@ -21,6 +21,16 @@
       <dt>ChatGPT</dt><dd id="chatgptCheck" data-level="idle">Da verificare</dd>
     </dl>
     <button id="connect">Riconnetti runner</button>
+  </section>
+  <section>
+    <div class="row"><h2>Conversazione ChatGPT</h2><button id="chatList">Aggiorna elenco</button></div>
+    <label for="chatChoice">Conversazioni aperte</label>
+    <select id="chatChoice"></select>
+    <div class="row"><button id="chatBind">Collega / trasferisci</button><button id="chatNew">Nuova chat</button></div>
+    <p class="muted">Collegata: <strong id="chatTarget">Nessuna</strong></p>
+    <label class="check"><input type="checkbox" id="chatAuto"> Notifica automaticamente a fine task</label>
+    <div class="row"><button id="chatSuspend">Sospendi automazione</button><button id="chatSend">Invia notifica</button></div>
+    <p id="chatStatus" class="muted" role="status"></p>
   </section>
   <section>
     <h2>Configurazione</h2>
@@ -55,7 +65,7 @@
       <textarea id="taskJson" rows="3" placeholder='{"prompt":"…","model":"…"}'></textarea>
       <button id="importTask">Importa</button>
     </details>
-    <div class="row"><button id="start" class="primary" disabled>Avvia</button><button id="cancel" hidden>Interrompi</button></div>
+    <div class="row"><button id="start" class="primary" disabled>Avvia</button><button id="cancel" hidden>Interrompi Codex</button></div>
     <p id="startReason" class="muted" role="status"></p>
     <p id="error" role="alert"></p>
   </section>

@@ -30,6 +30,8 @@ class Main {
     static var pendingDiagnosticId = 0;
     static var profilesReady = false;
     static var startPending = false;
+    static var previousTaskId:Null<String>;
+    static var chat:ChatLink;
 
     static function main():Void {
         Browser.document.addEventListener("DOMContentLoaded", function(_) {
@@ -53,6 +55,8 @@ class Main {
                 element(id).addEventListener("input", function(_) settingsChanged());
             }
             area("prompt").oninput = function(_) controls();
+            chat = new ChatLink();
+            chat.onChange = controls;
             loadProfiles();
             connect();
             checkPage();
@@ -239,16 +243,24 @@ class Main {
     }
 
     static function checkPage():Void {
-        check("chatgpt", "idle", "Verifica tab attiva…");
-        FirefoxTabs.query({active:true, currentWindow:true}).then(function(tabs) {
+        var bound = chat.target;
+        var label = bound == null ? "Tab attiva" : "Chat collegata";
+        check("chatgpt", "idle", "Verifica " + label + "…");
+        var lookup = bound == null ? FirefoxTabs.query({active:true, currentWindow:true}) :
+            FirefoxTabs.get(bound.tabId).then(function(tab) return [tab]);
+        lookup.then(function(tabs) {
             var tab = tabs.length == 0 ? null : tabs[0];
             if (tab == null || tab.id == null || tab.url == null || !StringTools.startsWith(tab.url, "https://chatgpt.com/")) {
                 check("chatgpt", "warn", "Apri una tab ChatGPT e premi Verifica");
                 return null;
             }
+            if (bound != null && !bound.matches(tab.id, tab.url)) {
+                check("chatgpt", "warn", "Conversazione cambiata: collega nuovamente la chat");
+                return null;
+            }
             FirefoxTabs.sendMessage(tab.id, {kind:"ai-lab-ping"}).then(function(response) {
                 if (response != null && response.kind == "ai-lab-pong") {
-                    check("chatgpt", response.composerFound == true ? "ok" : "warn", response.composerFound == true ? "Tab attiva · campo di input rilevato" : "Tab attiva · campo di input non rilevato");
+                    check("chatgpt", response.composerFound == true ? "ok" : "warn", response.composerFound == true ? label + " · campo di input rilevato" : label + " · campo di input non rilevato");
                 } else {
                     check("chatgpt", "warn", "Tab raggiunta, risposta inattesa");
                 }
@@ -265,6 +277,7 @@ class Main {
     }
 
     static function start():Void {
+        previousTaskId = current == null || current.task == null ? null : current.task.id;
         startPending = true;
         text("error", "");
         controls();
@@ -283,6 +296,9 @@ class Main {
 
     static function render(response:Response):Void {
         connected = true;
+        if (startPending && response.kind == "state" && response.canCancel && response.task != null && response.task.id != previousTaskId) {
+            chat.track(response.task.id);
+        }
         startPending = false;
         current = response;
         check("runner", "ok", "Host locale connesso");
@@ -313,8 +329,11 @@ class Main {
             if (task.detail != "") detail += "\n" + task.detail;
             text("detail", detail);
             var tokenLabel = task.config.fake == true ? "Token simulati" : "Token";
-            text("usage", task.usage == null ? "Token non disponibili" :
+            var unavailable = task.usage == null || (task.config.cloud && task.config.fake != true &&
+                task.usage.input_tokens == 0 && task.usage.output_tokens == 0);
+            text("usage", unavailable ? "Consumo non riportato dalla CLI" :
                 tokenLabel + " input: " + Std.string(task.usage.input_tokens) + " · output: " + Std.string(task.usage.output_tokens));
+            chat.observe(task);
             text("result", task.result);
             text("stdout", task.stdoutTail);
             text("stderr", task.stderrTail);
@@ -329,6 +348,7 @@ class Main {
         var config = readConfig();
         var reason = !connected ? "Connetti il runner locale." :
             startPending ? "Avvio in corso…" :
+            chat.busy ? "Attendi la conclusione dell’invio a ChatGPT." :
             diagnosing ? "Diagnostica in corso…" :
             locked ? (unknown ? "Verifica il task precedente e sblocca il nuovo avvio." : "Un task è già attivo.") :
             config.fake != true && StringTools.trim(config.directory) == "" ? "Indica una directory di lavoro." :
@@ -337,7 +357,7 @@ class Main {
         text("startReason", reason);
         button("connect").hidden = connected;
         button("verify").disabled = diagnosing || running || startPending;
-        button("refresh").disabled = !connected || diagnosing;
+        button("refresh").disabled = !connected || diagnosing || startPending;
         button("cancel").hidden = !connected || !running;
         element("unlockPanel").hidden = !connected || !unknown;
     }

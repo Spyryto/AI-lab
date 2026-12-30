@@ -32,13 +32,16 @@ extern class FirefoxStorage {
 
 @:native("browser.tabs")
 extern class FirefoxTabs {
-    static function query(options:{active:Bool,currentWindow:Bool}):js.lib.Promise<Array<BrowserTab>>;
+    static function query(options:{?active:Bool, ?currentWindow:Bool, ?url:String}):js.lib.Promise<Array<BrowserTab>>;
+    static function get(tabId:Int):js.lib.Promise<BrowserTab>;
+    static function create(options:{url:String}):js.lib.Promise<BrowserTab>;
     static function sendMessage(tabId:Int, message:Dynamic):js.lib.Promise<Dynamic>;
 }
 
 typedef BrowserTab = {
     @:optional var id:Int;
     @:optional var url:String;
+    @:optional var title:String;
 }
 
 @:native("browser.runtime.onMessage")

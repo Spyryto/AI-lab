@@ -13,6 +13,9 @@ import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
 import shared.Protocol.TaskConfig;
 import shared.Protocol.TaskStatus;
+import shared.Protocol.TaskState;
+import shared.ChatTarget;
+import shared.CompletionNotice;
 
 class TestMain {
     static var root:String;
@@ -38,7 +41,43 @@ class TestMain {
         offline.directory = "";
         var report = Diagnostics.check(offline);
         check(report.codex.level == "ok" && report.repository.level == "ok", "diagnostica profilo Fake automatica");
+        testChat();
         runSuccess();
+    }
+
+    static function testChat():Void {
+        var url = "https://chatgpt.com/c/abc-123";
+        var target = new ChatTarget(7, url, "Test");
+        check(target.matches(7, url + "?x=1#bottom"), "stessa conversazione");
+        check(!target.matches(8, url), "nessun invio su un'altra tab");
+        check(!target.matches(7, "https://chatgpt.com/c/other"), "nessun invio dopo navigazione");
+        check(ChatTarget.conversation("https://chatgpt.com/") == null, "nuova chat senza ID non collegabile");
+        check(ChatTarget.conversation("https://chatgpt.com.example.com/c/abc") == null, "host esatto");
+        check(ChatTarget.conversation("https://chatgpt.com/g/g-p-test/c/abc") != null, "chat di progetto");
+
+        var notice = new CompletionNotice();
+        var task:TaskState = {
+            id:"one", config:config("prompt riservato"), status:TaskStatus.Succeeded,
+            startedAt:0, durationMs:1000, exitCode:0, threadId:"test-thread", usage:null,
+            result:"risultato riservato", stdoutTail:"", stderrTail:"", detail:""
+        };
+        notice.observe(task);
+        check(notice.pending == null, "nessuna notifica per task storico");
+        notice.track("another");
+        notice.observe(task);
+        check(notice.pending == null, "nessuna notifica per task altrui");
+        notice.track(task.id);
+        task.status = TaskStatus.Unknown;
+        notice.observe(task);
+        check(notice.pending == null, "stato sconosciuto non notificato");
+        task.status = TaskStatus.Succeeded;
+        task.config.fake = true;
+        notice.observe(task);
+        check(notice.pending != null && notice.pending.indexOf("Fake Codex") >= 0, "fine test offline");
+        check(notice.pending.indexOf("riservato") < 0, "notifica senza prompt o risultato");
+        notice.consume();
+        notice.observe(task);
+        check(notice.pending == null, "nessun duplicato dopo invio");
     }
 
     static function config(prompt:String, ?cloud:Bool = false):TaskConfig {

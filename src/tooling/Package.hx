@@ -6,6 +6,9 @@ import runner.Node.Process;
 
 class Package {
     static function main():Void {
+        var manifest = haxe.Json.parse(Fs.readFileSync("extension/manifest.json", "utf8"));
+        var version:String = manifest.version;
+        if (version == null || !~/^[0-9]+(\.[0-9]+)+$/.match(version)) throw "Versione manifest non valida.";
         var destination = "build/package";
         Fs.rmSync(destination, {recursive:true, force:true});
         Fs.mkdirSync(Path.join(destination, "extension"), {recursive:true});
@@ -19,7 +22,11 @@ class Package {
         copy("build/fake-codex.js", Path.join(destination, "diagnostics", "fake-codex.js"));
         copy("install.bat", Path.join(destination, "install.bat"));
         copy("USAGE.md", Path.join(destination, "USAGE.md"));
-        Process.stdout.write("Pacchetto pronto in " + destination + "\n");
+        // GitHub Actions uses this artifact name as the downloadable ZIP filename.
+        var artifactName = "ai-lab-windows-" + version;
+        var output:String = Reflect.field(Process.env, "GITHUB_OUTPUT");
+        if (output != null) Fs.appendFileSync(output, "artifact_name=" + artifactName + "\n");
+        Process.stdout.write("Pacchetto " + artifactName + " pronto in " + destination + "\n");
     }
 
     static function copy(source:String, destination:String):Void {
