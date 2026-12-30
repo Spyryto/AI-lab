@@ -1,6 +1,6 @@
 {
-  "id": "lab-021-auto-smoke",
-  "prompt": "Test del ciclo automatico AI-lab: verifica la versione del Task Runner sul commit obiettivo, riporta versione e hash verificato in due righe. Non modificare alcun file né repository remoto.",
+  "id": "lab-022-stable-install-release",
+  "prompt": "Effettua il checkout del commit obiettivo in Cloud e verifica HEAD. Implementa AI-lab 0.1.10: 1) install.bat deve orchestrare il tooling Haxe per installare/aggiornare il pacchetto in un percorso stabile per utente (~/.ai-lab/install), registrando il native host da lì, senza modificare profili o stato. Rifiuta l'aggiornamento con task attivo/lock; richiedi sidebar chiusa, staging e rollback se sostituzione/registrazione falliscono; indica il percorso stabile del manifest Firefox. 2) Il packager Haxe deve produrre anche un ZIP versionato e SHA-256 idonei a GitHub Releases, senza annidare ZIP nell'artifact scaricabile della CI. Prepara un workflow manuale ben commentato per creare una release draft (non pubblicarla né eseguirla), dopo build e test. Nessuna firma Mozilla o aggiornamento autonomo ancora. Rispetta AGENTS.md, aggiungi test offline di installazione/packaging, aggiorna manifest e documentazione. Commit e push sul ramo obiettivo, senza force push né merge. Segnala eventuali impedimenti.",
   "model": "",
   "branch": "mvp/runner-firefox"
 }
