@@ -17,6 +17,24 @@ typedef TaskConfig = {
     var environment:String;
     @:optional var fake:Bool;
     @:optional var skipGitRepoCheck:Bool;
+    @:optional var branch:String;
+    @:optional var branchCommit:String;
+}
+
+typedef RemoteBranch = {
+    var name:String;
+    var commit:String;
+}
+
+typedef Profile = {
+    var id:String;
+    var name:String;
+    var config:TaskConfig;
+}
+
+typedef ProfileData = {
+    var items:Array<Profile>;
+    var selected:String;
 }
 
 typedef Usage = {
@@ -46,12 +64,16 @@ enum abstract RequestKind(String) to String {
     var Cancel = "cancel";
     var Acknowledge = "acknowledge";
     var Diagnose = "diagnose";
+    var Branches = "branches";
+    var LoadProfiles = "load-profiles";
+    var SaveProfiles = "save-profiles";
 }
 
 typedef Request = {
     var kind:RequestKind;
     @:optional var config:TaskConfig;
     @:optional var requestId:Int;
+    @:optional var profiles:ProfileData;
 }
 
 typedef Response = {
@@ -61,6 +83,8 @@ typedef Response = {
     var locked:Bool;
     var canCancel:Bool;
     @:optional var diagnostics:DiagnosticReport;
+    @:optional var branches:Array<RemoteBranch>;
+    @:optional var profiles:ProfileData;
     @:optional var requestId:Int;
 }
 

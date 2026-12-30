@@ -71,3 +71,6 @@ select {
 }
 #copyResultStatus:empty { display: none; }
 pre { user-select: text; }
+
+#profileStatus:empty, #branchStatus:empty { display: none; }
+#refreshBranches { margin-top: 6px; }

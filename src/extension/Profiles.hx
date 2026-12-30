@@ -2,11 +2,7 @@ package extension;
 
 import shared.Protocol.TaskConfig;
 
-typedef Profile = {
-    var id:String;
-    var name:String;
-    var config:TaskConfig;
-}
+import shared.Protocol.Profile;
 
 class Profiles {
     public static function defaults():Array<Profile> {

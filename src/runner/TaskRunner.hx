@@ -40,6 +40,7 @@ class TaskRunner {
     public function start(config:TaskConfig):Void {
         if (active != null || store.locked()) throw "Un task è già attivo o da verificare.";
         validate(config);
+        var prompt = RemoteBranches.prepare(config);
         var command = CodexCommand.resolve(config);
         var args = command.arguments(config);
         var task:TaskState = {
@@ -74,7 +75,7 @@ class TaskRunner {
                 }
             });
             process.on("close", finish);
-            process.stdin.end(config.prompt);
+            process.stdin.end(prompt);
             publish();
         } catch (error:Dynamic) {
             task.detail = Std.string(error);

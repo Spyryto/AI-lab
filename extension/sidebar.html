@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <span class="version">0.1.5</span>
+    <span class="version">0.1.6</span>
   </header>
   <section>
     <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
@@ -47,6 +47,13 @@
     <div id="realSettings" hidden>
       <label for="model">Modello Codex</label>
       <input id="model" placeholder="Default della CLI">
+      <div id="branchPanel" hidden>
+        <label for="branch">Ramo remoto (Cloud)</label>
+        <select id="branch"></select>
+        <button id="refreshBranches">Aggiorna rami</button>
+        <p id="branchStatus" class="muted" role="status"></p>
+        <p class="muted">Codex deve verificare il commit del ramo prima di lavorare (la CLI non offre un flag ramo).</p>
+      </div>
       <details>
         <summary>Impostazioni CLI</summary>
         <label for="codexPath">Eseguibile (codex.js o codex.exe)</label>
@@ -59,6 +66,7 @@
       </details>
     </div>
     <div class="row"><button id="saveProfile">Salva profilo</button><button id="deleteProfile" hidden>Elimina</button></div>
+    <p id="profileStatus" class="muted" role="status"></p>
   </section>
   <section>
     <h2>Incarico</h2>

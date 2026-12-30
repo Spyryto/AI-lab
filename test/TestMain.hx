@@ -9,6 +9,8 @@ import runner.Node.Subprocess;
 import runner.TaskRunner;
 import runner.TaskStore;
 import runner.Diagnostics;
+import runner.RemoteBranches;
+import runner.ProfileStore;
 import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
 import shared.Protocol.TaskConfig;
@@ -42,6 +44,8 @@ class TestMain {
         var report = Diagnostics.check(offline);
         check(report.codex.level == "ok" && report.repository.level == "ok", "diagnostica profilo Fake automatica");
         testChat();
+        testProfiles();
+        testBranches();
         ChatComposerTest.run(check);
         runSuccess();
     }
@@ -79,6 +83,56 @@ class TestMain {
         notice.consume();
         notice.observe(task);
         check(notice.pending == null, "nessun duplicato dopo invio");
+    }
+
+    static function testProfiles():Void {
+        var path = Path.join(root, "profile-home");
+        Fs.mkdirSync(path, {recursive:true});
+        var custom = config("prompt non da conservare", true);
+        custom.branch = "mvp/runner-firefox";
+        var archive = new ProfileStore(path);
+        archive.write({items:[{id:"saved-123", name:"AI-lab", config:custom}], selected:"saved-123"});
+        var reopened = new ProfileStore(path).read();
+        check(reopened != null && reopened.selected == "saved-123", "profilo selezionato persistente");
+        check(reopened.items[0].config.directory == directory && reopened.items[0].config.codexPath == fakePath &&
+            reopened.items[0].name == "AI-lab" && reopened.items[0].config.branch == custom.branch, "configurazione persistente");
+        check(reopened.items[0].config.prompt == "", "prompt escluso dai profili");
+    }
+
+    static function testBranches():Void {
+        var repository = Path.join(root, "branch-repo");
+        var origin = Path.join(root, "branch-origin.git");
+        git(directory, ["init", "--bare", origin]);
+        git(directory, ["init", "-b", "main", repository]);
+        Fs.writeFileSync(Path.join(repository, "test.txt"), "test");
+        git(repository, ["add", "test.txt"]);
+        git(repository, ["-c", "user.name=AI-lab Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-m", "Init"]);
+        git(repository, ["branch", "mvp/test"]);
+        git(repository, ["remote", "add", "origin", origin]);
+        git(repository, ["push", "origin", "--all"]);
+        var task = config("Incarico", true);
+        task.directory = repository;
+        task.branch = "mvp/test";
+        var branches = RemoteBranches.list(task);
+        check(branches.length == 2 && branches[1].name == "mvp/test", "lettura rami di origin senza rete");
+        var prepared = RemoteBranches.prepare(task);
+        check(task.branchCommit == branches[1].commit && prepared.indexOf(branches[1].commit) >= 0 &&
+            StringTools.endsWith(prepared, "Incarico"), "precondizione commit e prompt");
+        check(git(repository, ["branch", "--show-current"]) == "main", "nessun cambio del ramo locale");
+        task.branch = "missing";
+        var rejected = false;
+        try {
+            RemoteBranches.prepare(task);
+        } catch (_:Dynamic) {
+            rejected = true;
+        }
+        check(rejected, "ramo assente rifiutato");
+    }
+
+    static function git(directory:String, args:Array<String>):String {
+        var result = Diagnostics.run("git", args, directory);
+        if (result.status != 0) throw "Git fixture non riuscito: " + result.stderr;
+        return StringTools.trim(result.stdout);
     }
 
     static function config(prompt:String, ?cloud:Bool = false):TaskConfig {
@@ -171,6 +225,7 @@ class TestMain {
         });
         var pending = Buffer.alloc(0);
         var verified = false;
+        var profilesSaved = false;
         host.stderr.setEncoding("utf8").on("data", function(message:String) Process.stderr.write(message));
         host.stdout.on("data", function(chunk:Buffer) {
             pending = Buffer.concat([pending, chunk]);
@@ -183,10 +238,25 @@ class TestMain {
                 if (response.kind == "diagnostics") {
                     check(response.requestId == 42 && response.diagnostics.codex.level == "ok", "diagnostica via Native Messaging");
                     host.stdin.write(frame({kind:RequestKind.Start, config:config("native")}));
+                } else if (response.kind == "profiles") {
+                    if (!profilesSaved) {
+                        check(response.profiles == null && response.message == "", "archivio inizialmente vuoto");
+                        host.stdin.write(frame({kind:RequestKind.SaveProfiles, profiles:{
+                            items:[{id:"saved-456", name:"Native", config:config("non salvare")}], selected:"saved-456"
+                        }}));
+                    } else {
+                        check(response.profiles.selected == "saved-456" && response.profiles.items[0].config.prompt == "",
+                            "profili via Native Messaging");
+                        var offline = config("diag");
+                        offline.fake = true;
+                        host.stdin.write(frame({kind:RequestKind.Diagnose, config:offline, requestId:42}));
+                    }
+                } else if (response.kind == "profiles-saved") {
+                    check(response.message == "", "salvataggio profili via Native Messaging");
+                    profilesSaved = true;
+                    host.stdin.write(frame({kind:RequestKind.LoadProfiles}));
                 } else if (response.task == null) {
-                    var offline = config("diag");
-                    offline.fake = true;
-                    host.stdin.write(frame({kind:RequestKind.Diagnose, config:offline, requestId:42}));
+                    host.stdin.write(frame({kind:RequestKind.LoadProfiles}));
                 } else if (response.task.status != TaskStatus.Running) {
                     check(response.task.status == TaskStatus.Succeeded, "ciclo Native Messaging");
                     check(response.task.result == "Risultato: native", "risultato nativo");

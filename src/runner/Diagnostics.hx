@@ -65,7 +65,7 @@ class Diagnostics {
             result("warn", "Git locale OK · origin non verificata");
     }
 
-    static function run(executable:String, args:Array<String>, directory:String):SyncResult {
+    public static function run(executable:String, args:Array<String>, directory:String):SyncResult {
         var environment:Dynamic = {};
         for (field in Reflect.fields(Process.env)) Reflect.setField(environment, field, Reflect.field(Process.env, field));
         Reflect.setField(environment, "GIT_TERMINAL_PROMPT", "0");

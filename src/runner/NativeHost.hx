@@ -9,10 +9,12 @@ import shared.Protocol.Response;
 
 class NativeHost {
     final runner:TaskRunner;
+    final profiles:ProfileStore;
     var pending = Buffer.alloc(0);
 
     public function new(runner:TaskRunner) {
         this.runner = runner;
+        profiles = new ProfileStore(runner.store.root);
     }
 
     public function listen():Void {
@@ -51,6 +53,31 @@ class NativeHost {
             var request:Request = Json.parse(body);
             switch (request.kind) {
                 case RequestKind.Status: send(runner.snapshot());
+                case RequestKind.Branches:
+                    var response = runner.snapshot("", "branches");
+                    response.requestId = request.requestId;
+                    try {
+                        response.branches = RemoteBranches.list(request.config);
+                    } catch (error:Dynamic) {
+                        response.message = Std.string(error);
+                    }
+                    send(response);
+                case RequestKind.LoadProfiles:
+                    var response = runner.snapshot("", "profiles");
+                    try {
+                        response.profiles = profiles.read();
+                    } catch (error:Dynamic) {
+                        response.message = "Impossibile leggere profiles.json: " + Std.string(error);
+                    }
+                    send(response);
+                case RequestKind.SaveProfiles:
+                    var response = runner.snapshot("", "profiles-saved");
+                    try {
+                        profiles.write(request.profiles);
+                    } catch (error:Dynamic) {
+                        response.message = "Impossibile salvare profiles.json: " + Std.string(error);
+                    }
+                    send(response);
                 case RequestKind.Start: runner.start(request.config);
                 case RequestKind.Cancel: runner.cancel();
                 case RequestKind.Acknowledge: runner.acknowledge();

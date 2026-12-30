@@ -11,7 +11,8 @@ import extension.Firefox.FirefoxRuntime;
 import extension.Firefox.FirefoxStorage;
 import extension.Firefox.FirefoxTabs;
 import extension.Firefox.NativePort;
-import extension.Profiles.Profile;
+import shared.Protocol.Profile;
+import shared.Protocol.RemoteBranch;
 import shared.Protocol.Request;
 import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
@@ -29,6 +30,11 @@ class Main {
     static var diagnosing = false;
     static var pendingDiagnosticId = 0;
     static var profilesReady = false;
+    static var diskProfilesRequested = false;
+    static var diskProfilesLoading = false;
+    static var diskProfilesReady = false;
+    static var branchesLoading = false;
+    static var branchRequestId = 0;
     static var startPending = false;
     static var previousTaskId:Null<String>;
     static var chat:ChatLink;
@@ -41,6 +47,9 @@ class Main {
             button("verify").onclick = function(_) diagnose();
             button("chatTune").onclick = function(_) checkPage(true);
             button("saveProfile").onclick = function(_) saveProfile();
+            button("refreshBranches").onclick = function(_) refreshBranches();
+            branchSelect().onchange = function(_) settingsChanged();
+            input("directory").addEventListener("input", function(_) resetBranches(""));
             button("deleteProfile").onclick = function(_) deleteProfile();
             button("importTask").onclick = function(_) importTask();
             button("copyResult").onclick = function(_) copyResult();
@@ -70,7 +79,6 @@ class Main {
         rebuildProfiles();
         applyProfile("fake");
         FirefoxStorage.get("profiles").then(function(value) {
-            profilesReady = true;
             var data:Dynamic = Reflect.field(value, "profiles");
             if (data != null && Std.isOfType(Reflect.field(data, "items"), Array)) {
                 saved = Reflect.field(data, "items");
@@ -78,12 +86,51 @@ class Main {
                 var previous:String = Reflect.field(data, "selected");
                 if (findProfile(previous) != null) applyProfile(previous);
             }
+            profilesReady = true;
+            requestDiskProfiles();
+            controls();
             return null;
         }, function(_) {
             profilesReady = true;
-            text("error", "Impossibile caricare i profili salvati.");
+            requestDiskProfiles();
+            controls();
             return null;
         });
+    }
+
+    static function requestDiskProfiles():Void {
+        if (!connected || !profilesReady || diskProfilesRequested) return;
+        diskProfilesRequested = true;
+        diskProfilesLoading = true;
+        text("profileStatus", "Caricamento profili…");
+        send({kind:RequestKind.LoadProfiles});
+        controls();
+        haxe.Timer.delay(function() {
+            if (diskProfilesLoading) {
+                diskProfilesLoading = false;
+                text("profileStatus", "Archivio profili locale non raggiungibile; usato il backup Firefox.");
+                controls();
+            }
+        }, 10000);
+    }
+
+    static function receiveProfiles(response:Response):Void {
+        if (!diskProfilesLoading) return;
+        diskProfilesLoading = false;
+        if (response.message != "") {
+            text("profileStatus", response.message);
+            controls();
+            return;
+        }
+        if (response.profiles != null) {
+            saved = response.profiles.items;
+            rebuildProfiles();
+            applyProfile(response.profiles.selected);
+        }
+        // On first use, migrate the existing Firefox backup to the stable native archive.
+        diskProfilesReady = true;
+        persistProfiles();
+        controls();
     }
 
     static function rebuildProfiles():Void {
@@ -118,6 +165,7 @@ class Main {
         input("cloud").checked = config.cloud;
         input("environment").value = config.environment;
         input("skipGitRepoCheck").checked = config.skipGitRepoCheck == true;
+        resetBranches(config.branch == null ? "" : config.branch);
         element("realSettings").hidden = config.fake == true;
         element("fakeNote").hidden = config.fake != true;
         button("deleteProfile").hidden = !StringTools.startsWith(id, "saved-");
@@ -130,10 +178,12 @@ class Main {
 
     static function persistProfiles():Void {
         if (!profilesReady) return;
-        FirefoxStorage.set({profiles:{items:saved, selected:selected}}).catchError(function(_) {
-            text("error", "Impossibile salvare i profili.");
+        var data = {items:saved, selected:selected};
+        FirefoxStorage.set({profiles:data}).catchError(function(_) {
+            text("profileStatus", "Backup Firefox non disponibile.");
             return null;
         });
+        if (connected && diskProfilesReady) send({kind:RequestKind.SaveProfiles, profiles:data});
     }
 
     static function saveProfile():Void {
@@ -158,6 +208,60 @@ class Main {
         applyProfile("fake");
     }
 
+    static function resetBranches(name:String):Void {
+        branchRequestId++;
+        branchesLoading = false;
+        branchSelect().textContent = "";
+        addBranchOption("", "Default della CLI");
+        if (name != "") addBranchOption(name, name);
+        branchSelect().value = name;
+        text("branchStatus", "");
+    }
+
+    static function addBranchOption(name:String, label:String):Void {
+        var option = Browser.document.createOptionElement();
+        option.value = name;
+        option.textContent = label;
+        branchSelect().appendChild(option);
+    }
+
+    static function refreshBranches():Void {
+        if (!connected || branchesLoading) return;
+        branchesLoading = true;
+        var id = ++branchRequestId;
+        text("branchStatus", "Lettura rami di origin…");
+        controls();
+        send({kind:RequestKind.Branches, config:readConfig(), requestId:id});
+        haxe.Timer.delay(function() {
+            if (branchesLoading && id == branchRequestId) {
+                branchesLoading = false;
+                text("branchStatus", "Nessuna risposta dal runner.");
+                controls();
+            }
+        }, 15000);
+    }
+
+    static function receiveBranches(response:Response):Void {
+        if (response.requestId != branchRequestId) return;
+        branchesLoading = false;
+        if (response.message != "" || response.branches == null) {
+            text("branchStatus", response.message);
+            controls();
+            return;
+        }
+        var previous = branchSelect().value;
+        branchSelect().textContent = "";
+        addBranchOption("", "Default della CLI");
+        for (branch in response.branches) addBranchOption(branch.name, branch.name);
+        if (previous != "" && response.branches.filter(function(branch) return branch.name == previous).length == 0)
+            text("branchStatus", "Il ramo precedente non è più presente su origin.");
+        else
+            text("branchStatus", response.branches.length + " rami di origin.");
+        branchSelect().value = previous;
+        if (branchSelect().selectedIndex < 0) branchSelect().value = "";
+        controls();
+    }
+
     static function settingsChanged():Void {
         diagnosticId++;
         check("codex", "idle", "Da verificare");
@@ -175,7 +279,8 @@ class Main {
             cloud:input("cloud").checked,
             environment:input("environment").value,
             fake:profile != null && profile.config.fake == true,
-            skipGitRepoCheck:input("skipGitRepoCheck").checked
+            skipGitRepoCheck:input("skipGitRepoCheck").checked,
+            branch:input("cloud").checked ? branchSelect().value : ""
         };
     }
 
@@ -184,10 +289,14 @@ class Main {
             var task:Dynamic = Json.parse(area("taskJson").value);
             var prompt:Dynamic = Reflect.field(task, "prompt");
             var model:Dynamic = Reflect.field(task, "model");
+            var branch:Dynamic = Reflect.field(task, "branch");
             if (!Std.isOfType(prompt, String) || StringTools.trim(prompt) == "") throw "Il JSON deve contenere prompt (testo).";
             if (model != null && !Std.isOfType(model, String)) throw "model deve essere una stringa.";
             if (model != null && readConfig().fake == true) throw "Seleziona un profilo Codex reale per impostare il modello.";
+            if (branch != null && (!Std.isOfType(branch, String) || !readConfig().cloud))
+                throw "Il ramo richiede un profilo Cloud e una stringa branch.";
             area("prompt").value = prompt;
+            if (branch != null) resetBranches(branch);
             if (model != null) input("model").value = model;
             area("taskJson").value = "";
             settingsChanged();
@@ -217,6 +326,8 @@ class Main {
         connected = false;
         startPending = false;
         diagnosing = false;
+        diskProfilesRequested = diskProfilesLoading = diskProfilesReady = false;
+        branchesLoading = false;
         diagnosticId++;
         check("runner", "error", previous.error == null ? "Host disconnesso" : previous.error.message);
         check("codex", "idle", "Da verificare dopo la riconnessione");
@@ -317,6 +428,18 @@ class Main {
 
     static function render(response:Response):Void {
         connected = true;
+        if (response.kind == "profiles") {
+            receiveProfiles(response);
+            return;
+        }
+        if (response.kind == "profiles-saved") {
+            text("profileStatus", response.message == "" ? "Profili salvati sul PC." : response.message);
+            return;
+        }
+        if (response.kind == "branches") {
+            receiveBranches(response);
+            return;
+        }
         if (startPending && response.kind == "state" && response.canCancel && response.task != null && response.task.id != previousTaskId) {
             chat.track(response.task.id);
         }
@@ -347,6 +470,11 @@ class Main {
             var mode = task.config.fake == true ? "Fake Codex · offline" : task.config.cloud ? "Codex Cloud" : "Codex locale";
             if (task.config.model != "") mode += " · " + task.config.model;
             var detail = mode + "\n" + task.config.directory;
+            if (task.config.branch != null && task.config.branch != "") {
+                detail += "\nRamo richiesto: " + task.config.branch;
+                if (task.config.branchCommit != null && task.config.branchCommit != "")
+                    detail += " · " + task.config.branchCommit.substr(0, 7);
+            }
             if (task.threadId != null) detail += "\nThread: " + task.threadId;
             if (task.detail != "") detail += "\n" + task.detail;
             text("detail", detail);
@@ -360,6 +488,7 @@ class Main {
             text("stdout", task.stdoutTail);
             text("stderr", task.stderrTail);
         }
+        requestDiskProfiles();
         controls();
     }
 
@@ -392,12 +521,20 @@ class Main {
         var config = readConfig();
         var reason = !connected ? "Connetti il runner locale." :
             startPending ? "Avvio in corso…" :
+            !profilesReady || diskProfilesLoading ? "Caricamento profili…" :
+            branchesLoading ? "Lettura rami…" :
             chat.busy ? "Attendi la conclusione dell’invio a ChatGPT." :
             diagnosing ? "Diagnostica in corso…" :
             locked ? (unknown ? "Verifica il task precedente e sblocca il nuovo avvio." : "Un task è già attivo.") :
             config.fake != true && StringTools.trim(config.directory) == "" ? "Indica una directory di lavoro." :
             StringTools.trim(area("taskJson").value) != "" ? "Importa l'incarico JSON o svuota il campo JSON." :
             StringTools.trim(config.prompt) == "" ? "Scrivi un incarico." : "";
+        element("branchPanel").hidden = config.fake == true || !config.cloud;
+        button("refreshBranches").disabled = !connected || branchesLoading || running || diagnosing || startPending ||
+            StringTools.trim(config.directory) == "";
+        select().disabled = !profilesReady || diskProfilesLoading;
+        button("saveProfile").disabled = !profilesReady || diskProfilesLoading;
+        button("deleteProfile").disabled = !profilesReady || diskProfilesLoading;
         button("start").disabled = reason != "";
         text("startReason", reason);
         button("connect").hidden = connected;
@@ -417,5 +554,6 @@ class Main {
     static function input(id:String):InputElement return cast element(id);
     static function area(id:String):TextAreaElement return cast element(id);
     static function select():SelectElement return cast element("profile");
+    static function branchSelect():SelectElement return cast element("branch");
     static function text(id:String, value:String):Void element(id).textContent = value;
 }

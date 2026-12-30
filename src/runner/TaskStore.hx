@@ -110,7 +110,7 @@ class TaskStore {
         }
     }
 
-    static function atomicWrite(path:String, data:String):Void {
+    public static function atomicWrite(path:String, data:String):Void {
         var temporary = path + "." + Crypto.randomUUID() + ".tmp";
         Fs.writeFileSync(temporary, data, {mode:384});
         Fs.renameSync(temporary, path);

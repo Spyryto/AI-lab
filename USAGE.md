@@ -1,8 +1,8 @@
-# AI-lab 0.1.5 — sviluppo
+# AI-lab 0.1.6 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica `ai-lab-windows-0.1.5` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
+1. Scarica `ai-lab-windows-0.1.6` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
 2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
@@ -19,10 +19,11 @@ Seleziona **Fake Codex · offline**, lascia la directory vuota e premi **Avvia**
 
 ## Profili e connessioni
 
-- **Codex locale / Cloud:** indica directory, eventuale eseguibile, modello e ambiente; usa **Salva profilo** per riutilizzare queste impostazioni. Il prompt non viene salvato nel profilo.
+- **Codex locale / Cloud:** indica directory, eventuale eseguibile, modello e ambiente; usa **Salva profilo** per riutilizzare queste impostazioni. I profili sono salvati in `~/.ai-lab/profiles.json`, indipendentemente dalla cartella d'installazione e da Firefox. Al primo avvio viene migrato il backup Firefox, se ancora disponibile. Il prompt non viene salvato nel profilo.
+- **Ramo remoto (Cloud):** premi **Aggiorna rami**, seleziona un ramo di origin e avvia. Il runner risolve il commit al momento dell'avvio e richiede a Codex di verificarlo prima di lavorare. La CLI non accetta un flag ramo: il controllo è un'istruzione al modello, non una garanzia del checkout Cloud. Se il commit non è raggiungibile, Codex deve interrompersi. Nessun checkout o worktree locale viene creato. Default della CLI mantiene il comportamento precedente. In modalità locale Codex usa il checkout esistente.
 - **Verifica:** controlla la connessione Native Messaging, `codex --version`, `codex exec --help`, `codex login status` (credenziali presenti, non un test del servizio), Git locale e `origin` con una lettura a timeout. Nessuna richiesta a un modello. La verifica ChatGPT riguarda la conversazione collegata, oppure la tab attiva.
 - **Consenti directory non Git:** opzione esplicita per `--skip-git-repo-check`, solo se supportata dalla CLI.
-- **Importa incarico JSON:** incolla `{"prompt":"…","model":"…"}`. Premi **Importa incarico** per applicare prompt e modello al profilo selezionato, senza avviarlo. Avvia rimane disabilitato finché il campo JSON contiene un incarico non importato. Il modello deve essere supportato dall'account/CLI; stringa vuota = default. ChatGPT può preparare questo JSON senza che l'estensione legga la conversazione.
+- **Importa incarico JSON:** incolla `{"prompt":"…","model":"…","branch":"…"}`. Premi **Importa incarico** per applicare prompt e modello al profilo selezionato, senza avviarlo. Avvia rimane disabilitato finché il campo JSON contiene un incarico non importato. Il modello deve essere supportato dall'account/CLI; stringa vuota = default. ChatGPT può preparare questo JSON senza che l'estensione legga la conversazione.
 
 ## Tuning ChatGPT
 
@@ -64,3 +65,7 @@ Dopo un'interruzione, solo dopo aver verificato che il task non sia più attivo:
 ## Sviluppo
 
 Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node build/test.js`, `node build/package.js`. Nessun account Codex richiesto per i test.
+
+## Aggiornamenti
+
+La versione di sviluppo è temporanea e non firmata. L'aggiornamento automatico Firefox richiederà un XPI firmato da Mozilla e un canale stabile di pubblicazione; il native host necessita di un aggiornamento separato. Per ora usa il pacchetto della CI, mantendo i profili nel percorso utente.
