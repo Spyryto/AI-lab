@@ -28,6 +28,17 @@ class TaskStore {
 
     public function locked():Bool return Fs.existsSync(lockPath);
 
+    public function installLock():String return Path.join(root, "install.lock");
+
+    public function requireIdleForInstall():Void {
+        if (locked()) throw "Task attivo o lock presente. Verificare il runner prima di aggiornare.";
+        // status() translates a running task without a lease to Unknown. Inspect the stored state directly.
+        if (Fs.existsSync(latestPath)) {
+            var task = readTask(Fs.readFileSync(latestPath, "utf8"));
+            if (task == null || task.status == TaskStatus.Running) throw "Task attivo o stato mancante.";
+        }
+    }
+
     function marker(origin:String, assignment:String):String {
         var key = haxe.crypto.Sha256.encode(Json.stringify([origin, assignment]));
         return Path.join(root, "inbox", key);
@@ -65,6 +76,11 @@ class TaskStore {
         } catch (error:Dynamic) {
             if (locked()) throw "Un task è già attivo o da verificare. Nessun nuovo avvio.";
             throw error;
+        }
+        // Both contenders create their own lock before checking the other one.
+        if (Fs.existsSync(installLock())) {
+            release(id);
+            throw "Installazione in corso.";
         }
     }
 

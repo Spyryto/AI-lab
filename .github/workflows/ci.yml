@@ -36,7 +36,7 @@ jobs:
       # The fake CLI exercises the JSONL stream and subprocess lifecycle offline.
       - name: Test
         run: node build/test.js
-      # The packaging logic lives in Haxe; the workflow only invokes it.
+      # Haxe also writes release assets to build/release, outside the uploaded directory.
       - name: Assemble package
         id: package
         if: runner.os == 'Windows'

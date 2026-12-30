@@ -1,13 +1,15 @@
-# AI-lab 0.1.9 — sviluppo
+# AI-lab 0.1.10 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica `ai-lab-windows-0.1.9` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
-2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
-3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
+1. Scarica l’artifact CI `ai-lab-windows-0.1.10` oppure lo ZIP di una release disponibile. Estrai tutto in una cartella temporanea separata da `%USERPROFILE%\.ai-lab`.
+2. Attendi la conclusione dei task, chiudi la sidebar AI-lab in tutte le finestre di Firefox ed esegui `install.bat` dalla cartella estratta. Conferma con **S** solo a sidebar chiusa. Il programma copia i file in `%USERPROFILE%\.ai-lab\install` e registra `native-host.json` da lì in HKCU senza privilegi amministrativi.
+3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona **`%USERPROFILE%\.ai-lab\install\extension\manifest.json`**. L’installer stampa il percorso completo. Ora puoi eliminare la cartella estratta.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
 
-Per aggiornare: chiudi la sidebar, scompatta il nuovo pacchetto in una cartella stabile, riesegui `install.bat` e ricarica l'estensione da `about:debugging`.
+Per aggiornare ripeti i primi due passaggi e scegli **Ricarica** in `about:debugging`. Se Firefox usava la cartella di una versione precedente alla 0.1.10, rimuovi il componente temporaneo e carica il manifest stabile del punto 3.
+
+L’installer rifiuta un task in esecuzione o un lock `active.json` anche se illeggibile. Verifica prima il task, senza cancellare il lock. Durante l’installazione `install.lock` blocca altri installer e nuovi avvii. Il pacchetto viene preparato in una cartella adiacente e sostituisce solo `install`. Profili, inbox, stato e log restano al loro posto. Se la sostituzione o la registrazione fallisce, l’installer tenta di ripristinare la copia precedente. Se anche il ripristino fallisce, conserva la cartella indicata nell’errore per il recupero manuale.
 
 Se Codex non viene rilevato, in Configurazione indica il percorso assoluto di `codex.js` (installazione npm) o `codex.exe`. Non usare i wrapper `.cmd`/`.bat`. Il runner verifica i flag con `codex exec --help`; il supporto Cloud, modello e ambiente dipende dalla CLI installata. Si usa l'autenticazione e la configurazione della CLI esistente.
 
@@ -101,6 +103,10 @@ Dopo un'interruzione, solo dopo aver verificato che il task non sia più attivo:
 
 Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node build/test.js`, `node build/package.js`. Nessun account Codex richiesto per i test.
 
-## Aggiornamenti
+I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella `%USERPROFILE%\.ai-lab\install`.
 
-La versione di sviluppo è temporanea e non firmata. L'aggiornamento automatico Firefox richiederà un XPI firmato da Mozilla e un canale stabile di pubblicazione; il native host necessita di un aggiornamento separato. Per ora usa il pacchetto della CI, mantendo i profili nel percorso utente.
+## Distribuzione
+
+La CI carica solo `build/package/` e GitHub lo comprime una volta. Il packager genera separatamente `build/release/ai-lab-windows-0.1.10.zip` e `ai-lab-windows-0.1.10.zip.sha256`. Per verificare lo ZIP della release prima di estrarlo, confronta il primo campo del file SHA-256 con il risultato di `Get-FileHash .\ai-lab-windows-0.1.10.zip -Algorithm SHA256` in PowerShell. Il checksum riguarda esclusivamente lo ZIP della release.
+
+In GitHub Actions, **Prepare draft release** si avvia solo manualmente sul ramo scelto. Dopo build e test Windows crea una bozza per il commit selezionato con tag proposto `v0.1.10` e allega ZIP e checksum. Verifica commit, versione e allegati prima dell’eventuale pubblicazione manuale. Nessuna firma Mozilla e nessun aggiornamento autonomo.

@@ -7,6 +7,7 @@ extern class Fs {
     static function mkdirSync(path:String, options:{recursive:Bool, ?mode:Int}):Void;
     static function mkdtempSync(prefix:String):String;
     static function readFileSync(path:String, encoding:String):String;
+    @:overload(function(path:String, data:Buffer):Void {})
     static function writeFileSync(path:String, data:String, ?options:Dynamic):Void;
     static function appendFileSync(path:String, data:String):Void;
     static function renameSync(from:String, to:String):Void;

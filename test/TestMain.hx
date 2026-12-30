@@ -30,6 +30,7 @@ class TestMain {
 
     static function main():Void {
         root = Fs.mkdtempSync(Path.join(Os.tmpdir(), "ai-lab-test-"));
+        DistributionTest.run(root, check);
         directory = Path.join(root, "workspace with spaces");
         Fs.mkdirSync(directory, {recursive:true});
         fakePath = Path.resolve("build/fake-codex.js");

@@ -1,0 +1,48 @@
+name: Prepare draft release
+
+# A maintainer selects the revision manually. Pushes and tags never create releases.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    # Creating a draft requires contents:write. Keep the token out of the checkout
+    # and expose it to gh only after compilation, offline tests and packaging.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Match CI and the supported Windows runtime. No Codex or signing keys needed.
+      - uses: krdlab/setup-haxe@v2.2.0
+        with:
+          haxe-version: '4.3.7'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile runner, extension, tooling and tests
+        run: haxe build.hxml
+      - name: Run offline tests including installation and rollback
+        run: node build/test.js
+      # Haxe derives both the version and the asset names from the Firefox manifest.
+      - name: Build release assets
+        id: package
+        run: node build/package.js
+      # gh is preinstalled on the hosted Windows image. Attach only these two files
+      # to a draft for the tested SHA. Review and publication remain manual.
+      - name: Create unpublished draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.package.outputs.version }}
+          ASSET: ${{ steps.package.outputs.artifact_name }}
+        run: >-
+          gh release create "v$env:VERSION"
+          --draft --target "$env:GITHUB_SHA" --title "AI-lab $env:VERSION"
+          --notes "Windows, Node.js 22, Firefox temporaneo. Seguire USAGE.md nel pacchetto."
+          "build/release/$env:ASSET.zip" "build/release/$env:ASSET.zip.sha256"
