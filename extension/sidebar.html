@@ -10,31 +10,63 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <div class="row"><span id="connection" role="status">Non connesso</span><button id="connect">Connetti</button></div>
+    <span class="version">0.1.1</span>
   </header>
   <section>
+    <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
+    <dl class="checks">
+      <dt>Task Runner</dt><dd id="runnerCheck" data-level="idle">Connessione…</dd>
+      <dt>Codex</dt><dd id="codexCheck" data-level="idle">Da verificare</dd>
+      <dt>Repository</dt><dd id="repositoryCheck" data-level="idle">Da verificare</dd>
+      <dt>ChatGPT</dt><dd id="chatgptCheck" data-level="idle">Da verificare</dd>
+    </dl>
+    <button id="connect">Riconnetti runner</button>
+  </section>
+  <section>
+    <h2>Configurazione</h2>
+    <label for="profile">Profilo</label>
+    <select id="profile"></select>
+    <p id="fakeNote" class="note">Simulatore offline: non utilizza Codex né token. Directory automatica se vuota.</p>
     <label for="directory">Directory di lavoro</label>
-    <input id="directory" placeholder="C:\projects\AI-lab">
-    <label for="prompt">Incarico</label>
-    <textarea id="prompt" rows="6" placeholder="Testo da inviare a Codex"></textarea>
-    <details>
-      <summary>Configurazione Codex</summary>
-      <label for="codexPath">Percorso (codex.js o codex.exe)</label>
-      <input id="codexPath" placeholder="Rilevamento automatico">
-      <label for="model">Modello (facoltativo)</label>
+    <input id="directory" placeholder="C:\projects\Mira">
+    <div id="realSettings" hidden>
+      <label for="model">Modello Codex</label>
       <input id="model" placeholder="Default della CLI">
-      <label class="check"><input type="checkbox" id="cloud"> Codex Cloud (se supportato)</label>
-      <label for="environment">Ambiente Cloud (facoltativo)</label>
-      <input id="environment" placeholder="ID ambiente">
+      <details>
+        <summary>Impostazioni CLI</summary>
+        <label for="codexPath">Eseguibile (codex.js o codex.exe)</label>
+        <input id="codexPath" placeholder="Rilevamento automatico">
+        <label class="check"><input type="checkbox" id="cloud"> Codex Cloud (se supportato)</label>
+        <label for="environment">Ambiente Cloud</label>
+        <input id="environment" placeholder="ID facoltativo">
+        <label class="check"><input type="checkbox" id="skipGitRepoCheck"> Consenti directory non Git</label>
+        <p class="muted">Disattiva esplicitamente il controllo repository della CLI.</p>
+      </details>
+    </div>
+    <div class="row"><button id="saveProfile">Salva profilo</button><button id="deleteProfile" hidden>Elimina</button></div>
+  </section>
+  <section>
+    <h2>Incarico</h2>
+    <label for="prompt" class="visually-hidden">Testo da inviare a Codex</label>
+    <textarea id="prompt" rows="5" placeholder="Testo da inviare a Codex"></textarea>
+    <details>
+      <summary>Importa incarico JSON</summary>
+      <label for="taskJson">Prompt e modello</label>
+      <textarea id="taskJson" rows="3" placeholder='{"prompt":"…","model":"…"}'></textarea>
+      <button id="importTask">Importa</button>
     </details>
-    <div class="row"><button id="start" class="primary" disabled>Avvia</button><button id="cancel" disabled>Interrompi</button></div>
+    <div class="row"><button id="start" class="primary" disabled>Avvia</button><button id="cancel" hidden>Interrompi</button></div>
+    <p id="startReason" class="muted" role="status"></p>
     <p id="error" role="alert"></p>
   </section>
   <section>
     <div class="row"><h2 id="status" role="status">Nessun task</h2><button id="refresh" disabled>Aggiorna</button></div>
     <p id="detail"></p>
     <p id="usage" class="muted"></p>
-    <button id="acknowledge" disabled>Conferma stato verificato</button>
+    <div id="unlockPanel" class="warning" hidden>
+      <p>Il runner non sa se il task precedente sia ancora attivo. Verifica Codex prima di liberare il blocco: non è un comando di arresto.</p>
+      <button id="acknowledge">Sblocca nuovo avvio</button>
+    </div>
     <h3>Risultato</h3>
     <pre id="result"></pre>
     <details><summary>Eventi stdout</summary><pre id="stdout"></pre></details>

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "AI-lab",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Console locale per Codex Task Runner",
   "browser_specific_settings": {
     "gecko": {
@@ -9,10 +9,25 @@
       "strict_min_version": "109.0"
     }
   },
-  "permissions": ["nativeMessaging"],
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "https://chatgpt.com/*"
+  ],
   "sidebar_action": {
     "default_title": "AI-lab",
     "default_panel": "sidebar.html",
     "open_at_install": true
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "page-probe.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

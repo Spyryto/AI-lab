@@ -15,6 +15,8 @@ typedef TaskConfig = {
     var model:String;
     var cloud:Bool;
     var environment:String;
+    @:optional var fake:Bool;
+    @:optional var skipGitRepoCheck:Bool;
 }
 
 typedef Usage = {
@@ -43,11 +45,13 @@ enum abstract RequestKind(String) to String {
     var Start = "start";
     var Cancel = "cancel";
     var Acknowledge = "acknowledge";
+    var Diagnose = "diagnose";
 }
 
 typedef Request = {
     var kind:RequestKind;
     @:optional var config:TaskConfig;
+    @:optional var requestId:Int;
 }
 
 typedef Response = {
@@ -56,4 +60,16 @@ typedef Response = {
     var message:String;
     var locked:Bool;
     var canCancel:Bool;
+    @:optional var diagnostics:DiagnosticReport;
+    @:optional var requestId:Int;
+}
+
+typedef Check = {
+    var level:String;
+    var detail:String;
+}
+
+typedef DiagnosticReport = {
+    var codex:Check;
+    var repository:Check;
 }

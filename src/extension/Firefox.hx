@@ -23,3 +23,25 @@ extern class MessageEvent {
 extern class DisconnectEvent {
     function addListener(listener:NativePort->Void):Void;
 }
+
+@:native("browser.storage.local")
+extern class FirefoxStorage {
+    static function get(key:String):js.lib.Promise<Dynamic>;
+    static function set(values:Dynamic):js.lib.Promise<Void>;
+}
+
+@:native("browser.tabs")
+extern class FirefoxTabs {
+    static function query(options:{active:Bool,currentWindow:Bool}):js.lib.Promise<Array<BrowserTab>>;
+    static function sendMessage(tabId:Int, message:Dynamic):js.lib.Promise<Dynamic>;
+}
+
+typedef BrowserTab = {
+    @:optional var id:Int;
+    @:optional var url:String;
+}
+
+@:native("browser.runtime.onMessage")
+extern class FirefoxMessages {
+    static function addListener(listener:(Dynamic, Dynamic, Dynamic->Void)->Bool):Void;
+}

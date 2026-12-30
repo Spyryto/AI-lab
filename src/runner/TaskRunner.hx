@@ -5,6 +5,7 @@ import runner.Node.Child;
 import runner.Node.Crypto;
 import runner.Node.Fs;
 import runner.Node.Path;
+import runner.Node.Process;
 import runner.Node.Subprocess;
 import shared.Protocol.TaskConfig;
 import shared.Protocol.TaskState;
@@ -20,6 +21,7 @@ class TaskRunner {
     var completed = false;
     var failed = false;
     var cancelled = false;
+    var activitySeen = false;
 
     public function new(store:TaskStore) {
         this.store = store;
@@ -54,7 +56,7 @@ class TaskRunner {
         }
         active = task;
         partialLine = "";
-        completed = failed = cancelled = false;
+        completed = failed = cancelled = activitySeen = false;
         try {
             var process = Subprocess.spawn(command.executable, args, {
                 cwd:config.directory, shell:false, windowsHide:true, stdio:["pipe", "pipe", "pipe"]
@@ -128,7 +130,11 @@ class TaskRunner {
             return;
         }
         if (event == null || !Reflect.isObject(event)) return;
-        switch (Reflect.field(event, "type")) {
+        var type:String = Reflect.field(event, "type");
+        if (type != null && (StringTools.startsWith(type, "thread.") || StringTools.startsWith(type, "turn.") || StringTools.startsWith(type, "item."))) {
+            activitySeen = true;
+        }
+        switch (type) {
             case "thread.started":
                 active.threadId = Reflect.field(event, "thread_id");
             case "turn.completed":
@@ -163,6 +169,11 @@ class TaskRunner {
         if (cancelled || signal != null) {
             task.status = task.config.cloud ? TaskStatus.Unknown : TaskStatus.Interrupted;
             task.detail = task.config.cloud ? "CLI interrotta; il task Cloud potrebbe essere ancora attivo." : "Processo interrotto.";
+        } else if (code != null && code != 0 && !activitySeen && task.stderrTail.indexOf("Not inside a trusted directory") >= 0
+            && task.stderrTail.indexOf("--skip-git-repo-check") >= 0) {
+            // This CLI preflight error happens before a task is started; do not retain the unknown-state lock.
+            task.status = TaskStatus.Failed;
+            task.detail = "Avvio rifiutato: scegli un repository Git attendibile oppure abilita esplicitamente l'opzione fuori repository.";
         } else if (failed) {
             task.status = TaskStatus.Failed;
         } else if (code == 0 && completed) {
@@ -189,13 +200,20 @@ class TaskRunner {
         onChange(snapshot());
     }
 
-    static function validate(config:TaskConfig):Void {
+    public static function validate(config:TaskConfig, ?requirePrompt:Bool = true):Void {
         if (config == null) throw "Configurazione mancante.";
         for (field in ["directory", "prompt", "codexPath", "model", "environment"]) {
             if (!Std.isOfType(Reflect.field(config, field), String)) throw "Campo non valido: " + field;
         }
         if (!Std.isOfType(config.cloud, Bool)) throw "Configurazione Cloud non valida.";
-        if (StringTools.trim(config.prompt) == "" || config.prompt.length > 100000) throw "Prompt vuoto o troppo lungo.";
+        if (requirePrompt && (StringTools.trim(config.prompt) == "" || config.prompt.length > 100000)) throw "Prompt vuoto o troppo lungo.";
+        if (config.fake == true) {
+            config.cloud = false;
+            config.model = "";
+            config.environment = "";
+            config.skipGitRepoCheck = false;
+            if (StringTools.trim(config.directory) == "") config.directory = Path.dirname(Path.resolve(Process.argv[1]));
+        }
         if (StringTools.trim(config.directory) == "") throw "Indicare la directory di lavoro.";
         config.directory = Path.resolve(config.directory);
         if (!Fs.existsSync(config.directory) || !Fs.statSync(config.directory).isDirectory()) throw "Directory di lavoro non valida.";

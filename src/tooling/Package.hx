@@ -13,6 +13,7 @@ class Package {
             copy(Path.join("extension", file), Path.join(destination, "extension", file));
         }
         copy("build/sidebar.js", Path.join(destination, "extension", "sidebar.js"));
+        copy("build/page-probe.js", Path.join(destination, "extension", "page-probe.js"));
         copy("build/runner.js", Path.join(destination, "runner.js"));
         Fs.mkdirSync(Path.join(destination, "diagnostics"), {recursive:true});
         copy("build/fake-codex.js", Path.join(destination, "diagnostics", "fake-codex.js"));

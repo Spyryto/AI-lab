@@ -8,6 +8,7 @@ import runner.Node.Process;
 import runner.Node.Subprocess;
 import runner.TaskRunner;
 import runner.TaskStore;
+import runner.Diagnostics;
 import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
 import shared.Protocol.TaskConfig;
@@ -32,6 +33,11 @@ class TestMain {
             if (runner.snapshot().canCancel) runner.cancel();
             Process.exit(1);
         }, 20000);
+        var offline = config("diag");
+        offline.fake = true;
+        offline.directory = "";
+        var report = Diagnostics.check(offline);
+        check(report.codex.level == "ok" && report.repository.level == "ok", "diagnostica profilo Fake automatica");
         runSuccess();
     }
 
@@ -74,9 +80,18 @@ class TestMain {
         runner.onChange = function(response) {
             if (response.task.status == TaskStatus.Running) return;
             check(response.task.status == TaskStatus.Failed && response.task.exitCode == 3, "errore CLI");
-            runInterrupted();
+            runUntrusted();
         };
         runner.start(config("failure"));
+    }
+
+    static function runUntrusted():Void {
+        runner.onChange = function(response) {
+            if (response.task.status == TaskStatus.Running) return;
+            check(response.task.status == TaskStatus.Failed && !response.locked, "rifiuto Git prima dell'avvio: lock rilasciato");
+            runInterrupted();
+        };
+        runner.start(config("untrusted", true));
     }
 
     static function runInterrupted():Void {
@@ -125,8 +140,13 @@ class TestMain {
                 var response:Response = Json.parse(pending.subarray(4, length + 4).toString("utf8"));
                 pending = pending.subarray(length + 4);
                 check(response.kind != "error", "risposta nativa senza errori");
-                if (response.task == null) {
+                if (response.kind == "diagnostics") {
+                    check(response.requestId == 42 && response.diagnostics.codex.level == "ok", "diagnostica via Native Messaging");
                     host.stdin.write(frame({kind:RequestKind.Start, config:config("native")}));
+                } else if (response.task == null) {
+                    var offline = config("diag");
+                    offline.fake = true;
+                    host.stdin.write(frame({kind:RequestKind.Diagnose, config:offline, requestId:42}));
                 } else if (response.task.status != TaskStatus.Running) {
                     check(response.task.status == TaskStatus.Succeeded, "ciclo Native Messaging");
                     check(response.task.result == "Risultato: native", "risultato nativo");

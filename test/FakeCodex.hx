@@ -3,8 +3,12 @@ import runner.Node.Process;
 
 class FakeCodex {
     static function main():Void {
+        if (Process.argv.indexOf("--version") >= 0) {
+            Process.stdout.write("fake-codex 0.1\n");
+            return;
+        }
         if (Process.argv.indexOf("--help") >= 0) {
-            Process.stdout.write("codex exec --json --cloud --env <ID> --model <MODEL> [PROMPT]\n");
+            Process.stdout.write("codex exec --json --cloud --skip-git-repo-check --env <ID> --model <MODEL> [PROMPT]\n");
             return;
         }
         var prompt = "";
@@ -13,6 +17,11 @@ class FakeCodex {
     }
 
     static function execute(prompt:String):Void {
+        if (prompt == "untrusted") {
+            Process.stderr.write("Error: Not inside a trusted directory and --skip-git-repo-check was not specified.\n");
+            Process.exitCode = 1;
+            return;
+        }
         emit({type:"thread.started", thread_id:"fake-thread"});
         emit({type:"turn.started"});
         Process.stderr.write("diagnostic\n");

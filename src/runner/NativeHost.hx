@@ -54,6 +54,12 @@ class NativeHost {
                 case RequestKind.Start: runner.start(request.config);
                 case RequestKind.Cancel: runner.cancel();
                 case RequestKind.Acknowledge: runner.acknowledge();
+                case RequestKind.Diagnose:
+                    if (runner.snapshot().canCancel) throw "Attendi la conclusione del task per la diagnostica.";
+                    var response = runner.snapshot("", "diagnostics");
+                    response.requestId = request.requestId;
+                    response.diagnostics = Diagnostics.check(request.config);
+                    send(response);
                 default: throw "Richiesta sconosciuta.";
             }
         } catch (error:Dynamic) {

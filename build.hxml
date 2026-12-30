@@ -24,3 +24,8 @@
 -main FakeCodex
 -js build/fake-codex.js
 -D js-es=6
+--next
+-cp src
+-main extension.PageProbe
+-js build/page-probe.js
+-D js-es=6

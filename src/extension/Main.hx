@@ -1,77 +1,274 @@
 package extension;
 
+import haxe.Json;
 import js.Browser;
 import js.html.ButtonElement;
 import js.html.Element;
 import js.html.InputElement;
+import js.html.SelectElement;
 import js.html.TextAreaElement;
 import extension.Firefox.FirefoxRuntime;
+import extension.Firefox.FirefoxStorage;
+import extension.Firefox.FirefoxTabs;
 import extension.Firefox.NativePort;
+import extension.Profiles.Profile;
 import shared.Protocol.Request;
 import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
+import shared.Protocol.TaskConfig;
 import shared.Protocol.TaskStatus;
 
 class Main {
     static var port:Null<NativePort>;
+    static var connected = false;
+    static var current:Null<Response>;
+    static var profiles = Profiles.defaults();
+    static var saved:Array<Profile> = [];
+    static var selected = "fake";
+    static var diagnosticId = 0;
+    static var diagnosing = false;
+    static var pendingDiagnosticId = 0;
+    static var profilesReady = false;
+    static var startPending = false;
 
     static function main():Void {
         Browser.document.addEventListener("DOMContentLoaded", function(_) {
             button("connect").onclick = function(_) connect();
             button("start").onclick = function(_) start();
             button("refresh").onclick = function(_) send({kind:RequestKind.Status});
+            button("verify").onclick = function(_) diagnose();
+            button("saveProfile").onclick = function(_) saveProfile();
+            button("deleteProfile").onclick = function(_) deleteProfile();
+            button("importTask").onclick = function(_) importTask();
+            select().onchange = function(_) applyProfile(select().value);
             button("cancel").onclick = function(_) {
-                if (Browser.window.confirm("Interrompere il processo Codex locale? Il task Cloud potrebbe continuare.")) {
-                    send({kind:RequestKind.Cancel});
-                }
+                if (Browser.window.confirm("Interrompere il processo Codex locale? Il task Cloud potrebbe continuare.")) send({kind:RequestKind.Cancel});
             };
             button("acknowledge").onclick = function(_) {
-                if (Browser.window.confirm("Hai verificato che Codex non stia più elaborando? Rilasciare il lock non interrompe un task Cloud.")) {
+                if (Browser.window.confirm("Confermi che il task precedente non è più attivo? Questo libera il blocco, ma non termina Codex.")) {
                     send({kind:RequestKind.Acknowledge});
                 }
             };
+            for (id in ["directory", "codexPath", "model", "cloud", "environment", "skipGitRepoCheck"]) {
+                element(id).addEventListener("input", function(_) settingsChanged());
+            }
+            area("prompt").oninput = function(_) controls();
+            loadProfiles();
             connect();
+            checkPage();
         });
     }
 
-    static function connect():Void {
-        if (port != null) return;
-        try {
-            port = FirefoxRuntime.connectNative("ai_lab_runner");
-            port.onMessage.addListener(render);
-            port.onDisconnect.addListener(disconnected);
-            button("connect").disabled = true;
-            button("refresh").disabled = false;
-            text("connection", "Connessione in corso…");
-            send({kind:RequestKind.Status});
-        } catch (error:Dynamic) {
-            port = null;
-            text("connection", "Host non disponibile: " + Std.string(error));
+    static function loadProfiles():Void {
+        rebuildProfiles();
+        applyProfile("fake");
+        FirefoxStorage.get("profiles").then(function(value) {
+            profilesReady = true;
+            var data:Dynamic = Reflect.field(value, "profiles");
+            if (data != null && Std.isOfType(Reflect.field(data, "items"), Array)) {
+                saved = Reflect.field(data, "items");
+                rebuildProfiles();
+                var previous:String = Reflect.field(data, "selected");
+                if (findProfile(previous) != null) applyProfile(previous);
+            }
+            return null;
+        }, function(_) {
+            profilesReady = true;
+            text("error", "Impossibile caricare i profili salvati.");
+            return null;
+        });
+    }
+
+    static function rebuildProfiles():Void {
+        profiles = Profiles.defaults().concat(saved);
+        select().textContent = "";
+        for (profile in profiles) {
+            var option = Browser.document.createOptionElement();
+            option.value = profile.id;
+            option.textContent = profile.name;
+            select().appendChild(option);
         }
     }
 
-    static function disconnected(previous:NativePort):Void {
-        port = null;
-        button("connect").disabled = false;
-        button("start").disabled = true;
-        button("refresh").disabled = true;
-        button("cancel").disabled = true;
-        button("acknowledge").disabled = true;
-        text("connection", previous.error == null ? "Host disconnesso" : previous.error.message);
-        text("status", "Stato non aggiornato. Riconnettersi e verificare Codex.");
+    static function findProfile(id:String):Null<Profile> {
+        for (profile in profiles) if (profile.id == id) return profile;
+        return null;
     }
 
-    static function start():Void {
-        button("start").disabled = true;
-        text("error", "");
-        send({kind:RequestKind.Start, config:{
+    static function applyProfile(id:String):Void {
+        var profile = findProfile(id);
+        if (profile == null) return;
+        var previousProfile = findProfile(selected);
+        if (previousProfile != null && previousProfile.config.fake == true && profile.config.fake != true && area("prompt").value == "Prova") {
+            area("prompt").value = "";
+        }
+        selected = id;
+        select().value = id;
+        var config = profile.config;
+        input("directory").value = config.directory;
+        input("codexPath").value = config.codexPath;
+        input("model").value = config.model;
+        input("cloud").checked = config.cloud;
+        input("environment").value = config.environment;
+        input("skipGitRepoCheck").checked = config.skipGitRepoCheck == true;
+        element("realSettings").hidden = config.fake == true;
+        element("fakeNote").hidden = config.fake != true;
+        button("deleteProfile").hidden = !StringTools.startsWith(id, "saved-");
+        button("saveProfile").hidden = config.fake == true;
+        if (area("prompt").value == "" && config.fake == true) area("prompt").value = "Prova";
+        input("directory").placeholder = config.fake == true ? "Cartella del pacchetto (automatica)" : "C:\\projects\\Mira";
+        settingsChanged();
+        persistProfiles();
+    }
+
+    static function persistProfiles():Void {
+        if (!profilesReady) return;
+        FirefoxStorage.set({profiles:{items:saved, selected:selected}}).catchError(function(_) {
+            text("error", "Impossibile salvare i profili.");
+            return null;
+        });
+    }
+
+    static function saveProfile():Void {
+        var currentProfile = findProfile(selected);
+        var custom = StringTools.startsWith(selected, "saved-");
+        var name = Browser.window.prompt("Nome del profilo", custom ? currentProfile.name : "");
+        if (name == null || StringTools.trim(name) == "") return;
+        var config = readConfig();
+        config.prompt = ""; // Profiles contain only configuration, not conversation text.
+        var id = custom ? selected : "saved-" + Date.now().getTime();
+        saved = saved.filter(function(profile) return profile.id != id);
+        saved.push({id:id, name:StringTools.trim(name), config:config});
+        rebuildProfiles();
+        applyProfile(id);
+    }
+
+    static function deleteProfile():Void {
+        if (!StringTools.startsWith(selected, "saved-")) return;
+        if (!Browser.window.confirm("Eliminare questo profilo salvato?")) return;
+        saved = saved.filter(function(profile) return profile.id != selected);
+        rebuildProfiles();
+        applyProfile("fake");
+    }
+
+    static function settingsChanged():Void {
+        diagnosticId++;
+        check("codex", "idle", "Da verificare");
+        check("repository", "idle", "Da verificare");
+        controls();
+    }
+
+    static function readConfig():TaskConfig {
+        var profile = findProfile(selected);
+        return {
             directory:input("directory").value,
             prompt:area("prompt").value,
             codexPath:input("codexPath").value,
             model:input("model").value,
             cloud:input("cloud").checked,
-            environment:input("environment").value
-        }});
+            environment:input("environment").value,
+            fake:profile != null && profile.config.fake == true,
+            skipGitRepoCheck:input("skipGitRepoCheck").checked
+        };
+    }
+
+    static function importTask():Void {
+        try {
+            var task:Dynamic = Json.parse(area("taskJson").value);
+            var prompt:Dynamic = Reflect.field(task, "prompt");
+            var model:Dynamic = Reflect.field(task, "model");
+            if (!Std.isOfType(prompt, String) || StringTools.trim(prompt) == "") throw "Il JSON deve contenere prompt (testo).";
+            if (model != null && !Std.isOfType(model, String)) throw "model deve essere una stringa.";
+            if (model != null && readConfig().fake == true) throw "Seleziona un profilo Codex reale per impostare il modello.";
+            area("prompt").value = prompt;
+            if (model != null) input("model").value = model;
+            area("taskJson").value = "";
+            settingsChanged();
+            text("error", "Incarico importato. Controlla profilo e modello, poi Avvia.");
+        } catch (error:Dynamic) {
+            text("error", Std.string(error));
+        }
+    }
+
+    static function connect():Void {
+        if (port != null) return;
+        check("runner", "idle", "Connessione in corso…");
+        try {
+            port = FirefoxRuntime.connectNative("ai_lab_runner");
+            port.onMessage.addListener(render);
+            port.onDisconnect.addListener(disconnected);
+            send({kind:RequestKind.Status});
+        } catch (error:Dynamic) {
+            port = null;
+            check("runner", "error", "Host non disponibile: " + Std.string(error));
+            controls();
+        }
+    }
+
+    static function disconnected(previous:NativePort):Void {
+        port = null;
+        connected = false;
+        startPending = false;
+        diagnosing = false;
+        diagnosticId++;
+        check("runner", "error", previous.error == null ? "Host disconnesso" : previous.error.message);
+        check("codex", "idle", "Da verificare dopo la riconnessione");
+        check("repository", "idle", "Da verificare dopo la riconnessione");
+        text("status", "Stato non aggiornato");
+        controls();
+    }
+
+    static function diagnose():Void {
+        checkPage();
+        if (!connected || port == null) return;
+        diagnosing = true;
+        var id = ++diagnosticId;
+        pendingDiagnosticId = id;
+        check("codex", "idle", "Verifica in corso…");
+        check("repository", "idle", "Verifica in corso…");
+        controls();
+        send({kind:RequestKind.Diagnose, config:readConfig(), requestId:id});
+        haxe.Timer.delay(function() {
+            if (diagnosing && pendingDiagnosticId == id) {
+                diagnosing = false;
+                check("codex", "warn", "Nessuna risposta dal runner alla diagnostica");
+                check("repository", "warn", "Verifica non conclusa");
+                controls();
+            }
+        }, 65000);
+    }
+
+    static function checkPage():Void {
+        check("chatgpt", "idle", "Verifica tab attiva…");
+        FirefoxTabs.query({active:true, currentWindow:true}).then(function(tabs) {
+            var tab = tabs.length == 0 ? null : tabs[0];
+            if (tab == null || tab.id == null || tab.url == null || !StringTools.startsWith(tab.url, "https://chatgpt.com/")) {
+                check("chatgpt", "warn", "Apri una tab ChatGPT e premi Verifica");
+                return null;
+            }
+            FirefoxTabs.sendMessage(tab.id, {kind:"ai-lab-ping"}).then(function(response) {
+                if (response != null && response.kind == "ai-lab-pong") {
+                    check("chatgpt", response.composerFound == true ? "ok" : "warn", response.composerFound == true ? "Tab attiva · campo di input rilevato" : "Tab attiva · campo di input non rilevato");
+                } else {
+                    check("chatgpt", "warn", "Tab raggiunta, risposta inattesa");
+                }
+                return null;
+            }, function(_) {
+                check("chatgpt", "warn", "Ricarica la tab ChatGPT e riprova");
+                return null;
+            });
+            return null;
+        }, function(_) {
+            check("chatgpt", "error", "Impossibile verificare la tab attiva");
+            return null;
+        });
+    }
+
+    static function start():Void {
+        startPending = true;
+        text("error", "");
+        controls();
+        send({kind:RequestKind.Start, config:readConfig()});
     }
 
     static function send(request:Request):Void {
@@ -85,41 +282,69 @@ class Main {
     }
 
     static function render(response:Response):Void {
-        text("connection", "Runner connesso");
-        button("start").disabled = response.locked;
-        button("cancel").disabled = !response.canCancel;
+        connected = true;
+        startPending = false;
+        current = response;
+        check("runner", "ok", "Host locale connesso");
+        if (response.kind == "diagnostics" && response.requestId == pendingDiagnosticId) diagnosing = false;
+        if (response.kind == "diagnostics" && response.diagnostics != null && response.requestId == diagnosticId) {
+            check("codex", response.diagnostics.codex.level, response.diagnostics.codex.detail);
+            check("repository", response.diagnostics.repository.level, response.diagnostics.repository.detail);
+        }
+        if (response.kind == "error") diagnosing = false;
         text("error", response.message);
         var task = response.task;
-        button("acknowledge").disabled = !response.locked || response.canCancel || (task != null && task.status != TaskStatus.Unknown);
         if (task == null) {
-            text("status", response.locked ? "Lock attivo: stato sconosciuto" : "Nessun task");
-            text("detail", "");
-            text("usage", "");
-            text("result", "");
-            text("stdout", "");
-            text("stderr", "");
-            return;
+            text("status", response.locked ? "Stato sconosciuto" : "Nessun task");
+            for (id in ["detail", "usage", "result", "stdout", "stderr"]) text(id, "");
+        } else {
+            var status = switch (task.status) {
+                case TaskStatus.Running: "In corso";
+                case TaskStatus.Succeeded: "Completato";
+                case TaskStatus.Failed: "Avvio o task non riuscito";
+                case TaskStatus.Interrupted: "Interrotto";
+                case TaskStatus.Unknown: "Stato sconosciuto";
+            };
+            text("status", status + " · " + Std.int(task.durationMs / 1000) + " s");
+            text("detail", (task.threadId == null ? "" : "Thread: " + task.threadId + "\n") + task.detail);
+            text("usage", task.usage == null ? "Token non disponibili" :
+                "Token input: " + Std.string(task.usage.input_tokens) + " · output: " + Std.string(task.usage.output_tokens));
+            text("result", task.result);
+            text("stdout", task.stdoutTail);
+            text("stderr", task.stderrTail);
         }
-        var status = switch (task.status) {
-            case TaskStatus.Running: "In corso";
-            case TaskStatus.Succeeded: "Completato";
-            case TaskStatus.Failed: "Errore";
-            case TaskStatus.Interrupted: "Interrotto";
-            case TaskStatus.Unknown: "Stato sconosciuto";
-        };
-        text("status", status + " · " + Std.int(task.durationMs / 1000) + " s");
-        text("detail", (task.threadId == null ? "" : "Thread: " + task.threadId + "\n") + task.detail);
-        text("usage", task.usage == null ? "Token non disponibili" :
-            "Token input: " + (task.usage.input_tokens == null ? "—" : Std.string(task.usage.input_tokens)) +
-            " · output: " + (task.usage.output_tokens == null ? "—" : Std.string(task.usage.output_tokens)));
-        text("result", task.result);
-        text("stdout", task.stdoutTail);
-        text("stderr", task.stderrTail);
+        controls();
+    }
+
+    static function controls():Void {
+        var locked = current != null && current.locked;
+        var running = current != null && current.canCancel;
+        var unknown = locked && !running && (current.task == null || current.task.status == TaskStatus.Unknown);
+        var config = readConfig();
+        var reason = !connected ? "Connetti il runner locale." :
+            startPending ? "Avvio in corso…" :
+            diagnosing ? "Diagnostica in corso…" :
+            locked ? (unknown ? "Verifica il task precedente e sblocca il nuovo avvio." : "Un task è già attivo.") :
+            config.fake != true && StringTools.trim(config.directory) == "" ? "Indica una directory di lavoro." :
+            StringTools.trim(config.prompt) == "" ? "Scrivi un incarico." : "";
+        button("start").disabled = reason != "";
+        text("startReason", reason);
+        button("connect").hidden = connected;
+        button("verify").disabled = diagnosing || running || startPending;
+        button("refresh").disabled = !connected || diagnosing;
+        button("cancel").hidden = !connected || !running;
+        element("unlockPanel").hidden = !connected || !unknown;
+    }
+
+    static function check(id:String, level:String, detail:String):Void {
+        text(id + "Check", detail);
+        element(id + "Check").setAttribute("data-level", level);
     }
 
     static function element(id:String):Element return Browser.document.getElementById(id);
     static function button(id:String):ButtonElement return cast element(id);
     static function input(id:String):InputElement return cast element(id);
     static function area(id:String):TextAreaElement return cast element(id);
+    static function select():SelectElement return cast element("profile");
     static function text(id:String, value:String):Void element(id).textContent = value;
 }

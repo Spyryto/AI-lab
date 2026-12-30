@@ -17,6 +17,11 @@ class CodexCommand {
 
     public static function resolve(config:TaskConfig):CodexCommand {
         var path = StringTools.trim(config.codexPath);
+        if (config.fake == true) {
+            var packageDirectory = Path.dirname(Path.resolve(Process.argv[1]));
+            path = Path.join(packageDirectory, "diagnostics", "fake-codex.js");
+            if (!Fs.existsSync(path)) path = Path.join(packageDirectory, "fake-codex.js");
+        }
         if (path == "" && Process.platform == "win32") {
             path = findWindowsCodex();
         }
@@ -82,6 +87,10 @@ class CodexCommand {
         if (config.model != "") {
             requireFlag(help.stdout, "--model");
             args = args.concat(["--model", config.model]);
+        }
+        if (config.skipGitRepoCheck == true) {
+            requireFlag(help.stdout, "--skip-git-repo-check");
+            args.push("--skip-git-repo-check");
         }
         // stdin avoids command-line quoting and prevents prompts from becoming CLI options.
         args.push("-");

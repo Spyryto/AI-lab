@@ -1,23 +1,32 @@
-# AI-lab 0.1 — sviluppo
+# AI-lab 0.1.1 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
 1. Scarica `ai-lab-windows-dev` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
 2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
-4. Apri la sidebar **AI-lab**, indica la directory di lavoro e il prompt, poi premi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
+4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
+
+Per aggiornare: chiudi la sidebar, scompatta il nuovo pacchetto in una cartella stabile, riesegui `install.bat` e ricarica l'estensione da `about:debugging`.
 
 Se Codex non viene rilevato, in Configurazione indica il percorso assoluto di `codex.js` (installazione npm) o `codex.exe`. Non usare i wrapper `.cmd`/`.bat`. Il runner verifica i flag con `codex exec --help`; il supporto Cloud, modello e ambiente dipende dalla CLI installata. Si usa l'autenticazione e la configurazione della CLI esistente.
 
-La versione temporanea va ricaricata dopo il riavvio di Firefox. Non è firmata. Non legge né invia messaggi a ChatGPT.
+La versione temporanea va ricaricata dopo il riavvio di Firefox. Non è firmata. La verifica ChatGPT controlla solo la tab attiva e la presenza di un campo di input; non legge conversazioni né invia messaggi. Se necessario, ricarica la tab dopo aver installato l’estensione.
 
 ## Test senza utilizzare Codex
 
-Nella sidebar usa come directory di lavoro la cartella del pacchetto, come percorso Codex il file `diagnostics/fake-codex.js` (percorso assoluto), e come prompt `prova`. Lascia Cloud disattivato. Premendo **Avvia** dovrai vedere `Completato` e `Risultato: prova`. Il programma simulato non contatta OpenAI. Ripristina il percorso Codex prima di un incarico reale.
+Seleziona **Fake Codex · offline**, lascia la directory vuota e premi **Avvia**. Con prompt `Prova` dovrai vedere `Completato` e `Risultato: Prova`. Il simulatore incluso nel pacchetto non contatta OpenAI.
+
+## Profili e connessioni
+
+- **Codex locale / Cloud:** indica directory, eventuale eseguibile, modello e ambiente; usa **Salva profilo** per riutilizzare queste impostazioni. Il prompt non viene salvato nel profilo.
+- **Verifica:** controlla la connessione Native Messaging, `codex --version`, `codex exec --help`, `codex login status` (credenziali presenti, non un test del servizio), Git locale e `origin` con una lettura a timeout. Nessuna richiesta a un modello. La verifica ChatGPT riguarda la tab attiva.
+- **Consenti directory non Git:** opzione esplicita per `--skip-git-repo-check`, solo se supportata dalla CLI.
+- **Importa incarico JSON:** incolla `{"prompt":"…","model":"…"}`. Applica prompt e modello al profilo selezionato, senza avviarlo. Il modello deve essere supportato dall'account/CLI; stringa vuota = default. ChatGPT può preparare questo JSON senza che l'estensione legga la conversazione.
 
 ## Stato e log
 
-Il runner accetta un solo task per volta e salva i dati in `~/.ai-lab/tasks/<id>/`: `state.json`, `stdout.log`, `stderr.log`. I log possono contenere dati riservati: non pubblicarli. La sidebar mostra solo le code dei log e del risultato. Il completamento richiede un evento terminale riconosciuto; altrimenti lo stato resta sconosciuto. Se la sidebar si chiude, il processo locale può essere interrotto e il task Cloud può continuare. Verifica Codex prima di confermare lo sblocco.
+Il runner accetta un solo task per volta e salva i dati in `~/.ai-lab/tasks/<id>/`: `state.json`, `stdout.log`, `stderr.log`. I log possono contenere dati riservati: non pubblicarli. La sidebar mostra solo le code dei log e del risultato. Il completamento richiede un evento terminale riconosciuto; altrimenti lo stato resta sconosciuto. Se la sidebar si chiude, il processo locale può essere interrotto e il task Cloud può continuare. Se lo stato è sconosciuto, **Sblocca nuovo avvio** libera il lock solo dopo la tua conferma che il task precedente non è attivo: non arresta Codex. Un rifiuto Git noto prima dell’avvio è un errore, non uno stato sconosciuto.
 
 ## CLI (facoltativa)
 
