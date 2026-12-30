@@ -17,7 +17,7 @@ class Install {
         var launcher = Path.join(directory, "native-host.cmd");
         var manifest = Path.join(directory, "native-host.json");
         // Firefox starts this fixed command. No chat or prompt data is interpolated into the batch file.
-        Fs.writeFileSync(launcher, '@echo off\r\n"' + escapeBatch(Process.execPath) + '" "' + escapeBatch(script) + '" native\r\n');
+        Fs.writeFileSync(launcher, '@echo off\r\nsetlocal DisableDelayedExpansion\r\n"' + escapeBatch(Process.execPath) + '" "' + escapeBatch(script) + '" native\r\n');
         Fs.writeFileSync(manifest, Json.stringify({
             name:hostName, description:"AI-lab Task Runner", path:launcher, type:"stdio",
             allowed_extensions:[extensionId]

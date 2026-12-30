@@ -11,6 +11,10 @@ Se Codex non viene rilevato, in Configurazione indica il percorso assoluto di `c
 
 La versione temporanea va ricaricata dopo il riavvio di Firefox. Non è firmata. Non legge né invia messaggi a ChatGPT.
 
+## Test senza utilizzare Codex
+
+Nella sidebar usa come directory di lavoro la cartella del pacchetto, come percorso Codex il file `diagnostics/fake-codex.js` (percorso assoluto), e come prompt `prova`. Lascia Cloud disattivato. Premendo **Avvia** dovrai vedere `Completato` e `Risultato: prova`. Il programma simulato non contatta OpenAI. Ripristina il percorso Codex prima di un incarico reale.
+
 ## Stato e log
 
 Il runner accetta un solo task per volta e salva i dati in `~/.ai-lab/tasks/<id>/`: `state.json`, `stdout.log`, `stderr.log`. I log possono contenere dati riservati: non pubblicarli. La sidebar mostra solo le code dei log e del risultato. Il completamento richiede un evento terminale riconosciuto; altrimenti lo stato resta sconosciuto. Se la sidebar si chiude, il processo locale può essere interrotto e il task Cloud può continuare. Verifica Codex prima di confermare lo sblocco.

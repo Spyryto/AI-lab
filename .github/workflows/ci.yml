@@ -1,7 +1,9 @@
 name: Build and test
 
 on:
+  # Branch PRs are checked on pull_request; avoid duplicate push runs.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

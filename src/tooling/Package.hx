@@ -14,6 +14,8 @@ class Package {
         }
         copy("build/sidebar.js", Path.join(destination, "extension", "sidebar.js"));
         copy("build/runner.js", Path.join(destination, "runner.js"));
+        Fs.mkdirSync(Path.join(destination, "diagnostics"), {recursive:true});
+        copy("build/fake-codex.js", Path.join(destination, "diagnostics", "fake-codex.js"));
         copy("install.bat", Path.join(destination, "install.bat"));
         copy("USAGE.md", Path.join(destination, "USAGE.md"));
         Process.stdout.write("Pacchetto pronto in " + destination + "\n");
