@@ -37,6 +37,13 @@ class Main {
     static var branchRequestId = 0;
     static var inboxRequestId = 0;
     static var pendingConfig:Null<String>;
+    static var inboxTimer:Null<Int>;
+    static var automaticRequest = false;
+    static var discardReply = false;
+    static var inboxTimedOut = false;
+    static final receivedIds = new Map<String, Bool>();
+    static var draft = false;
+    static var submittedConfig:Null<String>;
     static var assignmentId:Null<String>;
     static var startPending = false;
     static var previousTaskId:Null<String>;
@@ -52,8 +59,17 @@ class Main {
             button("saveProfile").onclick = function(_) saveProfile();
             button("refreshBranches").onclick = function(_) refreshBranches();
             button("receiveTask").onclick = function(_) requestAssignment();
-            branchSelect().onchange = function(_) settingsChanged();
-            input("directory").addEventListener("input", function(_) resetBranches(""));
+            input("autoReceive").onchange = function(_) setAutoReceive(input("autoReceive").checked);
+            branchSelect().onchange = function(_) {
+                draft = true;
+                settingsChanged();
+            };
+            input("model").addEventListener("input", function(_) draft = true);
+            input("directory").addEventListener("input", function(_) {
+                resetInbox();
+                setAssignmentId(null);
+                resetBranches("");
+            });
             button("deleteProfile").onclick = function(_) deleteProfile();
             button("importTask").onclick = function(_) importTask();
             button("copyResult").onclick = function(_) copyResult();
@@ -71,6 +87,7 @@ class Main {
                 element(id).addEventListener("input", function(_) settingsChanged());
             }
             area("prompt").oninput = function(_) {
+                draft = true;
                 setAssignmentId(null);
                 controls();
             };
@@ -179,6 +196,8 @@ class Main {
         button("deleteProfile").hidden = !StringTools.startsWith(id, "saved-");
         button("saveProfile").hidden = config.fake == true;
         if (area("prompt").value == "" && config.fake == true) area("prompt").value = "Prova";
+        resetInbox();
+        draft = area("prompt").value != "";
         input("directory").placeholder = config.fake == true ? "Cartella del pacchetto (automatica)" : "C:\\projects\\Mira";
         settingsChanged();
         persistProfiles();
@@ -297,17 +316,38 @@ class Main {
         text("assignmentId", id == null ? "" : "ID incarico: " + id);
     }
 
-    static function requestAssignment():Void {
+    static function resetInbox():Void {
+        setAutoReceive(false);
+        discardReply = true;
+        text("inboxStatus", "");
+    }
+
+    static function setAutoReceive(enabled:Bool):Void {
+        if (inboxTimer != null) Browser.window.clearInterval(inboxTimer);
+        inboxTimer = null;
+        input("autoReceive").checked = enabled;
+        if (automaticRequest) discardReply = true;
+        if (enabled) inboxTimer = Browser.window.setInterval(function() {
+            if (inboxTimer != null && !chat.busy) requestAssignment(true);
+        }, 15000);
+    }
+
+    static function requestAssignment(automatic:Bool = false):Void {
         var config = readConfig();
+        if (!canReceive(config) || (!automatic && hasJsonDraft())) return;
+        automaticRequest = automatic;
+        discardReply = false;
+        inboxTimedOut = false;
         pendingConfig = Json.stringify(config);
         var id = ++inboxRequestId;
-        text("inboxStatus", "Lettura di origin/runner-inbox…");
+        if (!automatic) text("inboxStatus", "Lettura di origin/runner-inbox…");
         controls();
         send({kind:RequestKind.Receive, config:config, requestId:id});
         Browser.window.setTimeout(function() {
-            if (pendingConfig != null && id == inboxRequestId) {
-                pendingConfig = null;
-                text("inboxStatus", "Nessuna risposta dal runner.");
+            if (pendingConfig != null && id == inboxRequestId && !discardReply) {
+                // A UI timeout does not cancel the native fetch. Keep the slot until reply/disconnect.
+                inboxTimedOut = true;
+                text("inboxStatus", "Runner in ritardo. Attendi la risposta o ricarica la sidebar.");
                 controls();
             }
         }, 20000);
@@ -318,19 +358,52 @@ class Main {
         var unchanged = pendingConfig == Json.stringify(readConfig());
         pendingConfig = null;
         var task = response.assignment;
-        if (response.message != "" || task == null) {
-            text("inboxStatus", response.message == "" ? "Incarico mancante." : response.message);
-        } else if (!unchanged || StringTools.trim(area("taskJson").value) != "") {
+        if (discardReply || !runnerIdle()) {
+            controls();
+            return;
+        }
+        if (inboxTimedOut) {
+            inboxNotice("Risposta tardiva ignorata. Puoi riprovare.");
+        } else if (response.message != "" || task == null) {
+            inboxNotice(response.message == "" ? "Incarico mancante." : response.message);
+        } else if (automaticRequest && receivedIds.exists(assignmentKey(task.id))) {
+            inboxNotice("Nessun nuovo incarico.");
+        } else if (automaticRequest && (draft || !unchanged || hasJsonDraft())) {
+            inboxNotice("Nuovo incarico disponibile (" + task.id + "). Premi Ricevi incarico per sostituire i campi.");
+        } else if (!unchanged || hasJsonDraft()) {
             text("inboxStatus", "Campi modificati durante la ricezione. Riprova.");
         } else {
             area("prompt").value = task.prompt;
             input("model").value = task.model;
             resetBranches(task.branch);
             setAssignmentId(task.id);
+            receivedIds.set(assignmentKey(task.id), true);
+            draft = true;
             settingsChanged();
             text("inboxStatus", "Controlla l’incarico prima di premere Avvia.");
         }
         controls();
+    }
+
+    static function inboxNotice(message:String):Void {
+        // Avoid announcing the same polling result every 15 seconds in the live region.
+        if (element("inboxStatus").textContent != message) text("inboxStatus", message);
+    }
+
+    static function assignmentKey(id:String):String {
+        return Json.stringify([input("directory").value, id]);
+    }
+
+    static function hasJsonDraft():Bool return StringTools.trim(area("taskJson").value) != "";
+
+    static function runnerIdle():Bool {
+        return connected && current != null && !current.locked && !current.canCancel && !startPending &&
+            (current.task == null || current.task.status != TaskStatus.Running);
+    }
+
+    static function canReceive(config:TaskConfig):Bool {
+        return runnerIdle() && pendingConfig == null && !branchesLoading && !diagnosing &&
+            profilesReady && !diskProfilesLoading && config.fake != true && StringTools.trim(config.directory) != "";
     }
 
     static function importTask():Void {
@@ -346,6 +419,7 @@ class Main {
                 throw "Il ramo richiede un profilo Cloud e una stringa branch.";
             setAssignmentId(null);
             area("prompt").value = prompt;
+            draft = true;
             if (branch != null) resetBranches(branch);
             if (model != null) input("model").value = model;
             area("taskJson").value = "";
@@ -372,6 +446,7 @@ class Main {
     }
 
     static function disconnected(previous:NativePort):Void {
+        setAutoReceive(false);
         port = null;
         connected = false;
         startPending = false;
@@ -466,6 +541,7 @@ class Main {
         text("error", "");
         controls();
         var config = readConfig();
+        submittedConfig = Json.stringify(config);
         if (assignmentId != null) config.assignmentId = assignmentId;
         send({kind:RequestKind.Start, config:config});
     }
@@ -499,6 +575,7 @@ class Main {
             return;
         }
         if (startPending && response.kind == "state" && response.canCancel && response.task != null && response.task.id != previousTaskId) {
+            if (submittedConfig == Json.stringify(readConfig())) draft = false;
             chat.track(response.task.id);
         }
         startPending = false;
@@ -591,15 +668,16 @@ class Main {
         element("branchPanel").hidden = config.fake == true || !config.cloud;
         button("refreshBranches").disabled = !connected || pendingConfig != null || branchesLoading || running || diagnosing || startPending ||
             StringTools.trim(config.directory) == "";
-        button("receiveTask").disabled = button("refreshBranches").disabled || config.fake == true ||
-            locked || !profilesReady || diskProfilesLoading || StringTools.trim(area("taskJson").value) != "";
+        button("receiveTask").disabled = !canReceive(config) || hasJsonDraft();
+        input("autoReceive").disabled = !connected || !profilesReady || diskProfilesLoading ||
+            config.fake == true || StringTools.trim(config.directory) == "";
         select().disabled = !profilesReady || diskProfilesLoading;
         button("saveProfile").disabled = !profilesReady || diskProfilesLoading;
         button("deleteProfile").disabled = !profilesReady || diskProfilesLoading;
         button("start").disabled = reason != "";
         text("startReason", reason);
         button("connect").hidden = connected;
-        button("verify").disabled = diagnosing || running || startPending;
+        button("verify").disabled = diagnosing || running || startPending || pendingConfig != null;
         button("refresh").disabled = !connected || diagnosing || startPending;
         button("cancel").hidden = !connected || !running;
         element("unlockPanel").hidden = !connected || !unknown;

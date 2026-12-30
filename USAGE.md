@@ -1,8 +1,8 @@
-# AI-lab 0.1.7 — sviluppo
+# AI-lab 0.1.8 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica `ai-lab-windows-0.1.7` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
+1. Scarica `ai-lab-windows-0.1.8` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
 2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
@@ -35,6 +35,12 @@ I quattro campi sono stringhe obbligatorie. Usa un ID e un prompt non vuoti. Las
 Connetti il runner, scegli un profilo Codex reale, indica la directory del repository e premi **Ricevi incarico**. La ricezione sostituisce prompt, modello e ramo nella sidebar e mostra l’ID. Controlla il contenuto prima di premere **Avvia**. Solo allora parte Codex. L’ID ricevuto viene registrato in `config.assignmentId` separatamente dall’ID di esecuzione. Modificare il prompt o applicare un profilo rimuove l’ID ricevuto.
 
 Git aggiorna il riferimento locale `origin/runner-inbox` e legge il file direttamente dal commit. HEAD, indice e file di lavoro restano invariati. Se il recupero fallisce, la sidebar conserva i campi precedenti. L’incarico resta sul remoto e può essere ricevuto di nuovo.
+
+### Ricevi automaticamente
+
+Attiva **Ricevi automaticamente** per controllare la stessa inbox ogni 15 secondi mentre la sidebar è aperta e il runner è connesso e inattivo. Il primo controllo avviene dopo 15 secondi. Se una ricezione è ancora in corso, la sidebar salta il controllo. Ricaricare la sidebar, cambiare profilo o directory o perdere la connessione disattiva l’opzione.
+
+Assegna un ID nuovo a ogni incarico. Per ciascuna directory la sidebar ricorda fino al ricaricamento gli ID già importati, anche manualmente. Se hai un incarico da avviare, modifiche manuali o una bozza JSON, la sidebar segnala il nuovo ID e conserva i campi. Per sostituirli, svuota l’eventuale campo JSON e premi **Ricevi incarico**. Dopo un avvio confermato, la sidebar può importare il prossimo ID se i campi sono rimasti invariati. **Codex parte solo quando premi Avvia**.
 
 ## Profili e connessioni
 

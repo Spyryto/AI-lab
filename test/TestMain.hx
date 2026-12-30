@@ -48,6 +48,7 @@ class TestMain {
         testProfiles();
         testBranches();
         ChatComposerTest.run(check);
+        SidebarInboxTest.run(check);
         runSuccess();
     }
 

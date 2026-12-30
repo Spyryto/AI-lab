@@ -57,6 +57,8 @@ class NativeHost {
                     var response = runner.snapshot("", "receive");
                     response.requestId = request.requestId;
                     try {
+                        // Another sidebar may have started a task since the last status update.
+                        if (response.locked || response.canCancel) throw "Runner occupato o bloccato.";
                         response.assignment = Inbox.receive(request.config);
                     } catch (error:Dynamic) {
                         response.message = Std.string(error);
