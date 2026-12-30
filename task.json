@@ -1,6 +1,6 @@
 {
-  "id": "lab-020-auto-start",
-  "prompt": "Effettua il checkout del commit obiettivo in Cloud e verifica HEAD. Implementa AI-lab 0.1.9: aggiungi «Avvia automaticamente» separato dalla ricezione, disattivato di default e dopo ricarica, cambio profilo/directory o disconnessione. Richiedi conferma esplicita che l'utente si fida dell'inbox di origin e autorizza consumo di token. Avvia soltanto nuovi incarichi validati ricevuti dopo l'attivazione, mai se ci sono bozze, JSON non importati, altri task attivi, stato sconosciuto o invio notifica in corso. Non riavviare l'incarico già presente all'attivazione. Deduplica gli avvii automatici persistentemente nel native host per repo origin e ID, usando una registrazione atomica e il lock esistente; registra anche gli avvii manuali dall'inbox, non riavviare automaticamente dopo errori o riavvii. Nessun cambio automatico di profilo, directory o eseguibile. Interrompi/sospendi deve disarmare l'avvio automatico; conserva i controlli manuali. Rispetta AGENTS.md, aggiungi test offline, aggiorna manifest e documentazione. Commit e push sul ramo obiettivo, senza force push né merge. Segnala impedimenti.",
+  "id": "lab-021-auto-smoke",
+  "prompt": "Test del ciclo automatico AI-lab: verifica la versione del Task Runner sul commit obiettivo, riporta versione e hash verificato in due righe. Non modificare alcun file né repository remoto.",
   "model": "",
   "branch": "mvp/runner-firefox"
 }
