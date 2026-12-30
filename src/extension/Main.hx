@@ -303,12 +303,18 @@ class Main {
                 case TaskStatus.Succeeded: "Completato";
                 case TaskStatus.Failed: "Avvio o task non riuscito";
                 case TaskStatus.Interrupted: "Interrotto";
-                case TaskStatus.Unknown: "Stato sconosciuto";
+                case TaskStatus.Unknown: response.locked ? "Stato sconosciuto" : "Stato sconosciuto · blocco rilasciato";
             };
             text("status", status + " · " + Std.int(task.durationMs / 1000) + " s");
-            text("detail", (task.threadId == null ? "" : "Thread: " + task.threadId + "\n") + task.detail);
+            var mode = task.config.fake == true ? "Fake Codex · offline" : task.config.cloud ? "Codex Cloud" : "Codex locale";
+            if (task.config.model != "") mode += " · " + task.config.model;
+            var detail = mode + "\n" + task.config.directory;
+            if (task.threadId != null) detail += "\nThread: " + task.threadId;
+            if (task.detail != "") detail += "\n" + task.detail;
+            text("detail", detail);
+            var tokenLabel = task.config.fake == true ? "Token simulati" : "Token";
             text("usage", task.usage == null ? "Token non disponibili" :
-                "Token input: " + Std.string(task.usage.input_tokens) + " · output: " + Std.string(task.usage.output_tokens));
+                tokenLabel + " input: " + Std.string(task.usage.input_tokens) + " · output: " + Std.string(task.usage.output_tokens));
             text("result", task.result);
             text("stdout", task.stdoutTail);
             text("stderr", task.stderrTail);
