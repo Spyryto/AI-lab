@@ -16,4 +16,4 @@ Esperimenti riproducibili per migliorare codice, documentazione e collaborazione
 
 ## Task Runner
 
-Automatizzare gli esperimenti e l'esecuzione di incarichi Codex, senza dipendenze da Mira. Prima un confronto manuale, poi automazione delle operazioni ripetitive.
+Task Runner locale in Haxe/JS con interfaccia Firefox. [Installazione, utilizzo e build](USAGE.md).

@@ -1,0 +1,31 @@
+-cp src
+-main runner.Main
+-js build/runner.js
+-D js-es=6
+--next
+-cp src
+-main extension.Main
+-js build/sidebar.js
+-D js-es=6
+--next
+-cp src
+-main tooling.Package
+-js build/package.js
+-D js-es=6
+--next
+-cp src
+-cp test
+-main TestMain
+-js build/test.js
+-D js-es=6
+--next
+-cp src
+-cp test
+-main FakeCodex
+-js build/fake-codex.js
+-D js-es=6
+--next
+-cp src
+-main extension.PageProbe
+-js build/page-probe.js
+-D js-es=6

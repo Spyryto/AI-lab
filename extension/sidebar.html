@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-lab</title>
+  <link rel="stylesheet" href="sidebar.css">
+  <script src="sidebar.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>AI-lab</h1>
+    <span class="version">0.1.10</span>
+  </header>
+  <section>
+    <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
+    <dl class="checks">
+      <dt>Task Runner</dt><dd id="runnerCheck" data-level="idle">Connessione…</dd>
+      <dt>Codex</dt><dd id="codexCheck" data-level="idle">Da verificare</dd>
+      <dt>Repository</dt><dd id="repositoryCheck" data-level="idle">Da verificare</dd>
+      <dt>ChatGPT</dt><dd id="chatgptCheck" data-level="idle">Da verificare</dd>
+    </dl>
+    <details>
+      <summary>Tuning ChatGPT</summary>
+      <button id="chatTune">Rileva controlli</button>
+      <pre id="chatTuning"></pre>
+    </details>
+    <button id="connect">Riconnetti runner</button>
+  </section>
+  <section>
+    <div class="row"><h2>Conversazione ChatGPT</h2><button id="chatList">Aggiorna elenco</button></div>
+    <label for="chatChoice">Conversazioni aperte</label>
+    <select id="chatChoice"></select>
+    <div class="row"><button id="chatBind">Collega / trasferisci</button><button id="chatNew">Nuova chat</button></div>
+    <p class="muted">Collegata: <strong id="chatTarget">Nessuna</strong></p>
+    <label class="check"><input type="checkbox" id="chatAuto"> Notifica automaticamente a fine task</label>
+    <div class="row"><button id="chatSuspend">Sospendi automazione</button><button id="chatSend">Invia notifica</button></div>
+    <p id="chatStatus" class="muted" role="status"></p>
+  </section>
+  <section>
+    <h2>Configurazione</h2>
+    <label for="profile">Profilo</label>
+    <select id="profile"></select>
+    <p id="fakeNote" class="note">Simulatore offline: non utilizza Codex né token. Directory automatica se vuota.</p>
+    <label for="directory">Directory di lavoro</label>
+    <input id="directory" placeholder="C:\projects\Mira">
+    <div id="realSettings" hidden>
+      <label for="model">Modello Codex</label>
+      <input id="model" placeholder="Default della CLI">
+      <div id="branchPanel" hidden>
+        <label for="branch">Ramo remoto (Cloud)</label>
+        <select id="branch"></select>
+        <button id="refreshBranches">Aggiorna rami</button>
+        <p id="branchStatus" class="muted" role="status"></p>
+        <p class="muted">Codex deve verificare il commit del ramo prima di lavorare (la CLI non offre un flag ramo).</p>
+      </div>
+      <details>
+        <summary>Impostazioni CLI</summary>
+        <label for="codexPath">Eseguibile (codex.js o codex.exe)</label>
+        <input id="codexPath" placeholder="Rilevamento automatico">
+        <label class="check"><input type="checkbox" id="cloud"> Codex Cloud (se supportato)</label>
+        <label for="environment">Ambiente Cloud</label>
+        <input id="environment" placeholder="ID facoltativo">
+        <label class="check"><input type="checkbox" id="skipGitRepoCheck"> Consenti directory non Git</label>
+        <p class="muted">Disattiva esplicitamente il controllo repository della CLI.</p>
+      </details>
+    </div>
+    <div class="row"><button id="saveProfile">Salva profilo</button><button id="deleteProfile" hidden>Elimina</button></div>
+    <p id="profileStatus" class="muted" role="status"></p>
+  </section>
+  <section>
+    <h2>Incarico</h2>
+    <button id="receiveTask">Ricevi incarico</button>
+    <label class="check"><input type="checkbox" id="autoReceive" autocomplete="off"> Ricevi automaticamente</label>
+    <label class="check"><input type="checkbox" id="autoStart" autocomplete="off"> Avvia automaticamente</label>
+    <div id="autoStartStatus" role="status"></div>
+    <div id="inboxStatus" role="status"></div>
+    <div id="assignmentId"></div>
+    <label for="prompt" class="visually-hidden">Testo da inviare a Codex</label>
+    <textarea id="prompt" rows="5" placeholder="Testo da inviare a Codex"></textarea>
+    <details>
+      <summary>Importa incarico JSON</summary>
+      <label for="taskJson">Prompt e modello</label>
+      <textarea id="taskJson" rows="3" placeholder='{"prompt":"…","model":"…"}'></textarea>
+      <button id="importTask">Importa incarico</button>
+    </details>
+    <div class="row"><button id="start" class="primary" disabled>Avvia</button><button id="cancel" hidden>Interrompi Codex</button></div>
+    <p id="startReason" class="muted" role="status"></p>
+    <p id="error" role="alert"></p>
+  </section>
+  <section>
+    <div class="row"><h2 id="status" role="status">Nessun task</h2><button id="refresh" disabled>Aggiorna</button></div>
+    <p id="detail"></p>
+    <p id="usage" class="muted"></p>
+    <div id="unlockPanel" class="warning" hidden>
+      <p>Il runner non sa se il task precedente sia ancora attivo. Verifica Codex prima di liberare il blocco: non è un comando di arresto.</p>
+      <button id="acknowledge">Sblocca nuovo avvio</button>
+    </div>
+    <div class="row"><h3>Risultato</h3><button id="copyResult" disabled>Copia risultato</button></div>
+    <textarea id="result" aria-label="Risultato Codex" rows="12" readonly hidden></textarea>
+    <p id="copyResultStatus" class="muted" role="status"></p>
+    <details><summary>Eventi stdout</summary><pre id="stdout"></pre></details>
+    <details><summary>Log stderr</summary><pre id="stderr"></pre></details>
+  </section>
+</body>
+</html>
