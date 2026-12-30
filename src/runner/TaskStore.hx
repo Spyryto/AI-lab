@@ -1,0 +1,118 @@
+package runner;
+
+import haxe.Json;
+import runner.Node.Fs;
+import runner.Node.Path;
+import runner.Node.Crypto;
+import runner.Node.Process;
+import runner.Node.Os;
+import shared.Protocol.TaskState;
+import shared.Protocol.TaskStatus;
+
+typedef Lease = {
+    var id:String;
+    var pid:Int;
+}
+
+class TaskStore {
+    public final root:String;
+    final lockPath:String;
+    final latestPath:String;
+
+    public function new(?root:String) {
+        this.root = root == null ? Path.join(Os.homedir(), ".ai-lab") : root;
+        Fs.mkdirSync(this.root, {recursive:true, mode:448});
+        lockPath = Path.join(this.root, "active.json");
+        latestPath = Path.join(this.root, "latest.json");
+    }
+
+    public function locked():Bool return Fs.existsSync(lockPath);
+
+    public function acquire(id:String):Void {
+        // An exclusive create prevents a second runner process from starting another task.
+        try {
+            Fs.writeFileSync(lockPath, Json.stringify({id:id, pid:Process.pid}), {flag:"wx", mode:384});
+        } catch (error:Dynamic) {
+            if (locked()) throw "Un task è già attivo o da verificare. Nessun nuovo avvio.";
+            throw error;
+        }
+    }
+
+    public function initialize(task:TaskState):Void {
+        Fs.mkdirSync(taskDirectory(task.id), {recursive:true, mode:448});
+        save(task);
+        atomicWrite(latestPath, task.id);
+    }
+
+    public function append(id:String, stream:String, chunk:String):Void {
+        Fs.appendFileSync(Path.join(taskDirectory(id), stream + ".log"), chunk);
+    }
+
+    public function save(task:TaskState):Void {
+        atomicWrite(Path.join(taskDirectory(task.id), "state.json"), Json.stringify(task, null, "  "));
+    }
+
+    public function status():Null<TaskState> {
+        var lease = readLease();
+        var id = lease != null ? lease.id : (Fs.existsSync(latestPath) ? Fs.readFileSync(latestPath, "utf8") : null);
+        if (id == null) return null;
+        var task = readTask(id);
+        if (task != null && task.status == TaskStatus.Running && (lease == null || !alive(lease.pid))) {
+            task.status = TaskStatus.Unknown;
+            task.detail = "Connessione con il runner persa. Verificare Codex prima di avviare un altro task.";
+        }
+        return task;
+    }
+
+    public function release(id:String):Void {
+        var lease = readLease();
+        if (lease != null && lease.id == id && lease.pid == Process.pid) {
+            Fs.unlinkSync(lockPath);
+        }
+    }
+
+    public function acknowledgeUnknown():Void {
+        var lease = readLease();
+        if (lease == null) return;
+        var task = status();
+        if (alive(lease.pid) && (lease.pid != Process.pid || task == null || task.status != TaskStatus.Unknown)) {
+            throw "Il runner che possiede il task è ancora attivo.";
+        }
+        if (task != null && task.status == TaskStatus.Running) throw "Task ancora attivo.";
+        if (task != null && task.status == TaskStatus.Unknown) save(task);
+        Fs.unlinkSync(lockPath);
+    }
+
+    function readLease():Null<Lease> {
+        if (!locked()) return null;
+        var lease:Lease = Json.parse(Fs.readFileSync(lockPath, "utf8"));
+        if (lease.id == null || lease.pid == null || lease.pid <= 0) throw "Lock non valido: verificare manualmente active.json.";
+        return lease;
+    }
+
+    function readTask(id:String):Null<TaskState> {
+        var path = Path.join(taskDirectory(id), "state.json");
+        return Fs.existsSync(path) ? Json.parse(Fs.readFileSync(path, "utf8")) : null;
+    }
+
+    function taskDirectory(id:String):String {
+        if (!~/^[0-9a-f-]{36}$/.match(id)) throw "ID task non valido.";
+        return Path.join(root, "tasks", id);
+    }
+
+    static function alive(pid:Int):Bool {
+        try {
+            Process.kill(pid, 0);
+            return true;
+        } catch (error:Dynamic) {
+            // A permission error is not proof that the process is dead.
+            return Reflect.field(error, "code") != "ESRCH";
+        }
+    }
+
+    static function atomicWrite(path:String, data:String):Void {
+        var temporary = path + "." + Crypto.randomUUID() + ".tmp";
+        Fs.writeFileSync(temporary, data, {mode:384});
+        Fs.renameSync(temporary, path);
+    }
+}

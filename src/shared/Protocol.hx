@@ -1,0 +1,59 @@
+package shared;
+
+enum abstract TaskStatus(String) to String {
+    var Running = "running";
+    var Succeeded = "succeeded";
+    var Failed = "failed";
+    var Interrupted = "interrupted";
+    var Unknown = "unknown";
+}
+
+typedef TaskConfig = {
+    var directory:String;
+    var prompt:String;
+    var codexPath:String;
+    var model:String;
+    var cloud:Bool;
+    var environment:String;
+}
+
+typedef Usage = {
+    var input_tokens:Null<Int>;
+    var output_tokens:Null<Int>;
+    var cached_input_tokens:Null<Int>;
+}
+
+typedef TaskState = {
+    var id:String;
+    var config:TaskConfig;
+    var status:TaskStatus;
+    var startedAt:Float;
+    var durationMs:Float;
+    var exitCode:Null<Int>;
+    var threadId:Null<String>;
+    var usage:Null<Usage>;
+    var result:String;
+    var stdoutTail:String;
+    var stderrTail:String;
+    var detail:String;
+}
+
+enum abstract RequestKind(String) to String {
+    var Status = "status";
+    var Start = "start";
+    var Cancel = "cancel";
+    var Acknowledge = "acknowledge";
+}
+
+typedef Request = {
+    var kind:RequestKind;
+    @:optional var config:TaskConfig;
+}
+
+typedef Response = {
+    var kind:String;
+    var task:Null<TaskState>;
+    var message:String;
+    var locked:Bool;
+    var canCancel:Bool;
+}

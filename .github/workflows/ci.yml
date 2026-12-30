@@ -1,0 +1,49 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# The build never needs write access, signing credentials or a real Codex account.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Windows tests exercise process launching and persistent state on the deployment OS;
+    # Linux provides a second check of the portable Haxe/JS code.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Pin the compiler and runtime so builds and test behavior are reproducible.
+      - uses: krdlab/setup-haxe@v2.2.0
+        with:
+          haxe-version: '4.3.7'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Both product targets, the packaging tool and the test harness are Haxe/JS.
+      - name: Compile
+        run: haxe build.hxml
+      # The fake CLI exercises the JSONL stream and subprocess lifecycle offline.
+      - name: Test
+        run: node build/test.js
+      # The packaging logic lives in Haxe; the workflow only invokes it.
+      - name: Assemble package
+        if: runner.os == 'Windows'
+        run: node build/package.js
+      # upload-artifact creates the single downloadable ZIP. No nested archive or unsigned
+      # permanent XPI is generated; Firefox loads its unpacked development manifest.
+      - name: Upload Windows development package
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-lab-windows-dev
+          path: build/package/
+          if-no-files-found: error

@@ -1,0 +1,31 @@
+:root {
+    color-scheme: light dark;
+    font: 14px/1.5 system-ui, sans-serif;
+    --background: light-dark(#f4f6f7, #15191e);
+    --surface: light-dark(#ffffff, #20262d);
+    --border: light-dark(#dce2e5, #39434e);
+    --muted: light-dark(#586674, #a4afbd);
+    --accent: light-dark(#176a5d, #70d7bd);
+    --accent-text: light-dark(white, #112b25);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 14px; background: var(--background); }
+header { margin-bottom: 14px; }
+h1 { margin: 0 0 5px; font-size: 23px; letter-spacing: -0.5px; }
+h2 { font-size: 15px; margin: 0; }
+h3 { font-size: 13px; margin-bottom: 5px; }
+section { border: 1px solid var(--border); border-radius: 9px; background: var(--surface); padding: 12px; margin-bottom: 12px; }
+label { font-weight: 600; display: block; margin: 10px 0 4px; }
+input:not([type="checkbox"]), textarea { width: 100%; font: inherit; color: inherit; background: var(--background); border: 1px solid var(--border); border-radius: 5px; padding: 8px; }
+textarea { resize: vertical; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+button { font: inherit; font-weight: 600; border: 1px solid var(--border); border-radius: 5px; padding: 6px 11px; background: var(--surface); color: inherit; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); flex: 1; }
+button:disabled { opacity: .46; cursor: default; }
+summary { cursor: pointer; font-weight: 600; }
+details { margin-top: 10px; }
+.muted, #connection { color: var(--muted); font-size: 12px; }
+#error { color: light-dark(#a32727, #ff9999); font-size: 12px; margin: 8px 0 0; }
+#detail { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; margin: 3px 0; padding: 8px; background: var(--background); border-radius: 5px; font: 12px/1.5 ui-monospace, monospace; }
+pre:empty { display: none; }

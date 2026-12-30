@@ -1,0 +1,161 @@
+import haxe.Json;
+import runner.Node.Buffer;
+import runner.Node.Child;
+import runner.Node.Fs;
+import runner.Node.Os;
+import runner.Node.Path;
+import runner.Node.Process;
+import runner.Node.Subprocess;
+import runner.TaskRunner;
+import runner.TaskStore;
+import shared.Protocol.RequestKind;
+import shared.Protocol.Response;
+import shared.Protocol.TaskConfig;
+import shared.Protocol.TaskStatus;
+
+class TestMain {
+    static var root:String;
+    static var directory:String;
+    static var runner:TaskRunner;
+    static var fakePath:String;
+    static var sawProgress:Bool;
+    static var timedOut:haxe.Timer;
+
+    static function main():Void {
+        root = Fs.mkdtempSync(Path.join(Os.tmpdir(), "ai-lab-test-"));
+        directory = Path.join(root, "workspace with spaces");
+        Fs.mkdirSync(directory, {recursive:true});
+        fakePath = Path.resolve("build/fake-codex.js");
+        runner = new TaskRunner(new TaskStore(Path.join(root, "state")));
+        timedOut = haxe.Timer.delay(function() {
+            Process.stderr.write("Timeout dei test.\n");
+            if (runner.snapshot().canCancel) runner.cancel();
+            Process.exit(1);
+        }, 20000);
+        runSuccess();
+    }
+
+    static function config(prompt:String, ?cloud:Bool = false):TaskConfig {
+        return {
+            directory:directory, prompt:prompt, codexPath:fakePath,
+            model:"fake-model", cloud:cloud, environment:cloud ? "fake-env" : ""
+        };
+    }
+
+    static function runSuccess():Void {
+        sawProgress = false;
+        var prompt = 'testo con "virgolette" e caratteri & | >\nseconda riga è';
+        runner.onChange = function(response) {
+            var task = response.task;
+            if (task.status == TaskStatus.Running) {
+                if (task.threadId == "fake-thread") sawProgress = true;
+                return;
+            }
+            check(task.status == TaskStatus.Succeeded, "successo");
+            check(task.result == "Risultato: " + prompt, "prompt invariato, stream JSONL e Unicode");
+            check(task.usage.input_tokens == 7 && task.usage.output_tokens == 3, "token");
+            check(sawProgress, "evento incrementale prima della conclusione");
+            check(task.stderrTail.indexOf("diagnostic") >= 0, "stderr");
+            var persisted = new TaskStore(runner.store.root).status();
+            check(persisted != null && persisted.id == task.id && persisted.status == TaskStatus.Succeeded, "persistenza");
+            runFailure();
+        };
+        runner.start(config(prompt));
+        var duplicateRejected = false;
+        try {
+            new TaskRunner(new TaskStore(runner.store.root)).start(config("another"));
+        } catch (_:Dynamic) {
+            duplicateRejected = true;
+        }
+        check(duplicateRejected, "lock condiviso");
+    }
+
+    static function runFailure():Void {
+        runner.onChange = function(response) {
+            if (response.task.status == TaskStatus.Running) return;
+            check(response.task.status == TaskStatus.Failed && response.task.exitCode == 3, "errore CLI");
+            runInterrupted();
+        };
+        runner.start(config("failure"));
+    }
+
+    static function runInterrupted():Void {
+        runner.onChange = function(response) {
+            if (response.task.status == TaskStatus.Running) return;
+            check(response.task.status == TaskStatus.Interrupted, "interruzione");
+            runUnknown();
+        };
+        runner.start(config("interrupt"));
+        haxe.Timer.delay(function() runner.cancel(), 100);
+    }
+
+    static function runUnknown():Void {
+        runner.onChange = function(response) {
+            if (response.task.status == TaskStatus.Running) return;
+            if (response.locked) {
+                check(response.task.status == TaskStatus.Unknown, "Cloud senza evento terminale");
+                runner.acknowledge();
+            } else {
+                check(response.task.status == TaskStatus.Unknown, "riconoscimento esplicito, non falso successo");
+                runNative();
+            }
+        };
+        runner.start(config("unknown", true));
+    }
+
+    static function runNative():Void {
+        // Exercise the same framed stdio used by Firefox, with a different temporary home.
+        var home = Path.join(root, "native-home");
+        Fs.mkdirSync(home, {recursive:true});
+        var environment:Dynamic = {};
+        for (field in Reflect.fields(Process.env)) Reflect.setField(environment, field, Reflect.field(Process.env, field));
+        Reflect.setField(environment, "HOME", home);
+        Reflect.setField(environment, "USERPROFILE", home);
+        var host = Subprocess.spawn(Process.execPath, [Path.resolve("build/runner.js"), "native"], {
+            cwd:directory, shell:false, windowsHide:true, stdio:["pipe", "pipe", "pipe"], env:environment
+        });
+        var pending = Buffer.alloc(0);
+        var verified = false;
+        host.stderr.setEncoding("utf8").on("data", function(message:String) Process.stderr.write(message));
+        host.stdout.on("data", function(chunk:Buffer) {
+            pending = Buffer.concat([pending, chunk]);
+            while (pending.length >= 4) {
+                var length = pending.readUInt32LE(0);
+                if (pending.length < length + 4) break;
+                var response:Response = Json.parse(pending.subarray(4, length + 4).toString("utf8"));
+                pending = pending.subarray(length + 4);
+                check(response.kind != "error", "risposta nativa senza errori");
+                if (response.task == null) {
+                    host.stdin.write(frame({kind:RequestKind.Start, config:config("native")}));
+                } else if (response.task.status != TaskStatus.Running) {
+                    check(response.task.status == TaskStatus.Succeeded, "ciclo Native Messaging");
+                    check(response.task.result == "Risultato: native", "risultato nativo");
+                    verified = true;
+                    host.stdin.end();
+                }
+            }
+        });
+        host.on("error", function(error:Dynamic) check(false, Std.string(error)));
+        host.on("close", function(code:Null<Int>, _:Null<String>) {
+            check(code == 0 && verified, "host nativo terminato");
+            timedOut.stop();
+            Fs.rmSync(root, {recursive:true, force:true});
+            Process.stdout.write("Tutti i test superati.\n");
+        });
+        var request = frame({kind:RequestKind.Status});
+        host.stdin.write(request.subarray(0, 2));
+        host.stdin.write(request.subarray(2));
+    }
+
+    static function frame(message:Dynamic):Buffer {
+        var body = Buffer.from(Json.stringify(message), "utf8");
+        var header = Buffer.alloc(4);
+        header.writeUInt32LE(body.length, 0);
+        return Buffer.concat([header, body]);
+    }
+
+    static function check(condition:Bool, description:String):Void {
+        if (!condition) throw "Test fallito: " + description;
+        Process.stdout.write("OK: " + description + "\n");
+    }
+}
