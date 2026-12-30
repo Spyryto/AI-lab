@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <span class="version">0.1.4</span>
+    <span class="version">0.1.5</span>
   </header>
   <section>
     <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
@@ -68,7 +68,7 @@
       <summary>Importa incarico JSON</summary>
       <label for="taskJson">Prompt e modello</label>
       <textarea id="taskJson" rows="3" placeholder='{"prompt":"…","model":"…"}'></textarea>
-      <button id="importTask">Importa</button>
+      <button id="importTask">Importa incarico</button>
     </details>
     <div class="row"><button id="start" class="primary" disabled>Avvia</button><button id="cancel" hidden>Interrompi Codex</button></div>
     <p id="startReason" class="muted" role="status"></p>
@@ -82,8 +82,9 @@
       <p>Il runner non sa se il task precedente sia ancora attivo. Verifica Codex prima di liberare il blocco: non è un comando di arresto.</p>
       <button id="acknowledge">Sblocca nuovo avvio</button>
     </div>
-    <h3>Risultato</h3>
-    <pre id="result"></pre>
+    <div class="row"><h3>Risultato</h3><button id="copyResult" disabled>Copia risultato</button></div>
+    <textarea id="result" aria-label="Risultato Codex" rows="12" readonly hidden></textarea>
+    <p id="copyResultStatus" class="muted" role="status"></p>
     <details><summary>Eventi stdout</summary><pre id="stdout"></pre></details>
     <details><summary>Log stderr</summary><pre id="stderr"></pre></details>
   </section>

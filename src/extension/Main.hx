@@ -43,6 +43,8 @@ class Main {
             button("saveProfile").onclick = function(_) saveProfile();
             button("deleteProfile").onclick = function(_) deleteProfile();
             button("importTask").onclick = function(_) importTask();
+            button("copyResult").onclick = function(_) copyResult();
+            area("taskJson").oninput = function(_) controls();
             select().onchange = function(_) applyProfile(select().value);
             button("cancel").onclick = function(_) {
                 if (Browser.window.confirm("Interrompere il processo Codex locale? Il task Cloud potrebbe continuare.")) send({kind:RequestKind.Cancel});
@@ -331,7 +333,8 @@ class Main {
         var task = response.task;
         if (task == null) {
             text("status", response.locked ? "Stato sconosciuto" : "Nessun task");
-            for (id in ["detail", "usage", "result", "stdout", "stderr"]) text(id, "");
+            for (id in ["detail", "usage", "stdout", "stderr"]) text(id, "");
+            showResult("");
         } else {
             var status = switch (task.status) {
                 case TaskStatus.Running: "In corso";
@@ -353,11 +356,33 @@ class Main {
             text("usage", unavailable ? "Consumo non riportato dalla CLI" :
                 tokenLabel + " input: " + Std.string(task.usage.input_tokens) + " · output: " + Std.string(task.usage.output_tokens));
             chat.observe(task);
-            text("result", task.result);
+            showResult(task.result);
             text("stdout", task.stdoutTail);
             text("stderr", task.stderrTail);
         }
         controls();
+    }
+
+    static function showResult(value:String):Void {
+        var result = area("result");
+        if (result.value != value) {
+            result.value = value;
+            text("copyResultStatus", "");
+        }
+        button("copyResult").disabled = value == "";
+        result.hidden = value == "";
+    }
+
+    static function copyResult():Void {
+        var result = area("result");
+        result.focus();
+        result.select();
+        // Keep the text selected even if the browser refuses clipboard access.
+        var copied = false;
+        try {
+            copied = Browser.document.execCommand("copy", false, "");
+        } catch (_:Dynamic) {}
+        text("copyResultStatus", copied ? "Copiato negli appunti." : "Testo selezionato. Premi Ctrl+C.");
     }
 
     static function controls():Void {
@@ -371,6 +396,7 @@ class Main {
             diagnosing ? "Diagnostica in corso…" :
             locked ? (unknown ? "Verifica il task precedente e sblocca il nuovo avvio." : "Un task è già attivo.") :
             config.fake != true && StringTools.trim(config.directory) == "" ? "Indica una directory di lavoro." :
+            StringTools.trim(area("taskJson").value) != "" ? "Importa l'incarico JSON o svuota il campo JSON." :
             StringTools.trim(config.prompt) == "" ? "Scrivi un incarico." : "";
         button("start").disabled = reason != "";
         text("startReason", reason);

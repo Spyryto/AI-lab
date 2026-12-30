@@ -63,3 +63,11 @@ select {
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
 }
+
+#result {
+    font: 12px/1.5 ui-monospace, monospace;
+    user-select: text;
+    cursor: text;
+}
+#copyResultStatus:empty { display: none; }
+pre { user-select: text; }

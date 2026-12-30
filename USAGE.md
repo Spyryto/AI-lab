@@ -1,8 +1,8 @@
-# AI-lab 0.1.4 — sviluppo
+# AI-lab 0.1.5 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica `ai-lab-windows-0.1.4` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
+1. Scarica `ai-lab-windows-0.1.5` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
 2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
@@ -22,7 +22,7 @@ Seleziona **Fake Codex · offline**, lascia la directory vuota e premi **Avvia**
 - **Codex locale / Cloud:** indica directory, eventuale eseguibile, modello e ambiente; usa **Salva profilo** per riutilizzare queste impostazioni. Il prompt non viene salvato nel profilo.
 - **Verifica:** controlla la connessione Native Messaging, `codex --version`, `codex exec --help`, `codex login status` (credenziali presenti, non un test del servizio), Git locale e `origin` con una lettura a timeout. Nessuna richiesta a un modello. La verifica ChatGPT riguarda la conversazione collegata, oppure la tab attiva.
 - **Consenti directory non Git:** opzione esplicita per `--skip-git-repo-check`, solo se supportata dalla CLI.
-- **Importa incarico JSON:** incolla `{"prompt":"…","model":"…"}`. Applica prompt e modello al profilo selezionato, senza avviarlo. Il modello deve essere supportato dall'account/CLI; stringa vuota = default. ChatGPT può preparare questo JSON senza che l'estensione legga la conversazione.
+- **Importa incarico JSON:** incolla `{"prompt":"…","model":"…"}`. Premi **Importa incarico** per applicare prompt e modello al profilo selezionato, senza avviarlo. Avvia rimane disabilitato finché il campo JSON contiene un incarico non importato. Il modello deve essere supportato dall'account/CLI; stringa vuota = default. ChatGPT può preparare questo JSON senza che l'estensione legga la conversazione.
 
 ## Tuning ChatGPT
 
@@ -36,11 +36,11 @@ Se i controlli non vengono riconosciuti, apri **Tuning ChatGPT → Rileva contro
 
 Cambiare tab o finestra non sposta il collegamento. Se la chat viene chiusa o cambia URL, il runner non invia altrove. Per trasferirlo, aggiorna l'elenco, seleziona la nuova chat e collegala; l'invio automatico torna disattivato. **Nuova chat** apre una tab: avvia la conversazione e collegala esplicitamente. Non viene rilevato automaticamente il limite di lunghezza della chat.
 
-**Sospendi automazione** non interrompe Codex; **Interrompi Codex** arresta il processo locale (Cloud potrebbe continuare). Un invio già effettuato non può essere ritirato. Le notifiche sono solo per task avviati dalla sidebar corrente e conclusi con stato certo; non includono il prompt, il risultato o il contenuto della conversazione. Se il campo contiene una bozza, la chat sta generando o lo stato dei controlli non è riconosciuto, l'invio è bloccato. Se il pulsante d'invio non è riconosciuto, controlla la bozza e invia manualmente. Il click non garantisce la consegna. L'autorizzazione automatica non sopravvive alla chiusura della sidebar.
+**Sospendi automazione** non interrompe Codex; **Interrompi Codex** arresta il processo locale (Cloud potrebbe continuare). Un invio già effettuato non può essere ritirato. Le notifiche sono solo per task avviati dalla sidebar corrente e conclusi con stato certo; non includono il prompt, il risultato o il contenuto della conversazione. Se il campo contiene una bozza, la chat sta generando o lo stato dei controlli non è riconosciuto, l'invio è bloccato. Se il pulsante d'invio non è riconosciuto o l'inserimento non riesce, la sidebar mostra la causa. Controlla la bozza prima di inviare manualmente o riprovare. Il click non garantisce la consegna. L'autorizzazione automatica non sopravvive alla chiusura della sidebar.
 
 ## Stato e log
 
-Il runner accetta un solo task per volta e salva i dati in `~/.ai-lab/tasks/<id>/`: `state.json`, `stdout.log`, `stderr.log`. I log possono contenere dati riservati: non pubblicarli. La sidebar mostra solo le code dei log e del risultato. Il completamento richiede un evento terminale riconosciuto; altrimenti lo stato resta sconosciuto. Se la sidebar si chiude, il processo locale può essere interrotto e il task Cloud può continuare. Se lo stato è sconosciuto, **Sblocca nuovo avvio** libera il lock solo dopo la tua conferma che il task precedente non è attivo: non arresta Codex. Un rifiuto Git noto prima dell’avvio è un errore, non uno stato sconosciuto.
+Il runner accetta un solo task per volta e salva i dati in `~/.ai-lab/tasks/<id>/`: `state.json`, `stdout.log`, `stderr.log`. I log possono contenere dati riservati: non pubblicarli. La sidebar mostra solo le code dei log e del risultato. Usa **Copia risultato** per copiare il testo visualizzato. Il completamento richiede un evento terminale riconosciuto; altrimenti lo stato resta sconosciuto. Se la sidebar si chiude, il processo locale può essere interrotto e il task Cloud può continuare. Se lo stato è sconosciuto, **Sblocca nuovo avvio** libera il lock solo dopo la tua conferma che il task precedente non è attivo: non arresta Codex. Un rifiuto Git noto prima dell’avvio è un errore, non uno stato sconosciuto.
 
 ## CLI (facoltativa)
 

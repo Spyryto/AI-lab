@@ -1,7 +1,6 @@
 package extension;
 
 import js.Browser;
-import js.html.Element;
 import extension.Firefox.FirefoxMessages;
 import shared.ChatTarget;
 
@@ -63,32 +62,55 @@ class PageProbe {
             return;
         }
         // insertText triggers the editor input event, unlike assigning its HTML.
-        var inserted = Browser.document.execCommand("insertText", false, text);
-        if (!inserted) {
-            finish(respond, "draft", "Inserimento non verificato.");
+        try {
+            Browser.document.execCommand("insertText", false, text);
+        } catch (_:Dynamic) {
+            finish(respond, "draft", "Il browser ha rifiutato l'inserimento.");
             return;
         }
-        waitForSend(input, url, text, respond, 20);
+        waitForSend(url, text, respond, Date.now().getTime() + 2000, false);
     }
 
-    static function waitForSend(input:Element, url:String, text:String, respond:Dynamic->Void, remaining:Int):Void {
+    static function waitForSend(url:String, text:String, respond:Dynamic->Void, deadline:Float, seen:Bool):Void {
+        if (cancelled) {
+            finish(respond, "draft", "Invio sospeso.");
+            return;
+        }
+        if (ChatTarget.conversation(Browser.location.href) != url) {
+            finish(respond, "draft", "Conversazione cambiata.");
+            return;
+        }
+
+        // ProseMirror may be remounted as the composer switches layout.
+        // Reacquire the editor, but only click after verifying the exact notification.
         var composer = ChatComposer.find(Browser.document);
-        if (cancelled || ChatTarget.conversation(Browser.location.href) != url || composer == null ||
-            composer.input != input || composer.generating() || composer.draft() != text) {
-            finish(respond, "draft", "Chat o bozza cambiata, oppure invio sospeso.");
+        if (composer != null) {
+            if (composer.generating()) {
+                finish(respond, "draft", "Chat in elaborazione.");
+                return;
+            }
+            var draft = composer.draft();
+            if (draft == text) {
+                seen = true;
+                var button = composer.sendButton();
+                if (button != null && !button.disabled && button.offsetWidth > 0) {
+                    button.click();
+                    finish(respond, "clicked", "");
+                    return;
+                }
+            } else if (draft != "" || seen) {
+                finish(respond, "draft", "La bozza è stata modificata.");
+                return;
+            }
+        }
+
+        if (Date.now().getTime() >= deadline) {
+            var reason = seen ? "Pulsante di invio non rilevato o disabilitato." : "Il testo non è comparso nel composer.";
+            if (composer == null) reason = "Campo di input non rilevato dopo l'inserimento.";
+            finish(respond, "draft", reason);
             return;
         }
-        var button = composer.sendButton();
-        if (button != null && !button.disabled && button.offsetWidth > 0) {
-            button.click();
-            finish(respond, "clicked", "");
-            return;
-        }
-        if (remaining == 0) {
-            finish(respond, "draft", "Pulsante di invio non rilevato.");
-            return;
-        }
-        haxe.Timer.delay(function() waitForSend(input, url, text, respond, remaining - 1), 50);
+        haxe.Timer.delay(function() waitForSend(url, text, respond, deadline, seen), 50);
     }
 
     static function finish(respond:Dynamic->Void, status:String, reason:String):Void {

@@ -146,9 +146,9 @@ class ChatLink {
                     notice.consume();
                     detail = "Invio richiesto a ChatGPT.";
                 } else if (response.status == "draft") {
-                    notice.consume();
                     enabled = false;
-                    detail = "Invio non effettuato. Controlla la bozza nella chat e invia manualmente.";
+                    detail = "Invio non effettuato: " + Std.string(response.reason) +
+                        " Controlla la chat; se esiste una bozza, inviala manualmente. Altrimenti riprova.";
                 } else {
                     enabled = false;
                     detail = "Notifica non inviata: " + Std.string(response.reason);
