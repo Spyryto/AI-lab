@@ -80,7 +80,8 @@ class UpdaterTest {
         var source = Path.join(root, "package");
         var manifestPath = Path.join(source, "extension", "manifest.json");
         var old = haxe.Json.parse(Fs.readFileSync(manifestPath, "utf8"));
-        old.version = "0.1.10";
+        old.version = "0.1.11";
+        check(version == "0.1.12" && Release.newer(version, old.version), "aggiornamento 0.1.11 → 0.1.12");
         reject(Package.encode(file -> file == "extension/manifest.json" ? Bytes.ofString(haxe.Json.stringify(old))
             : Bytes.ofHex(Fs.readFileSync(Path.join(source, file), "hex"))), "manifest diverso dal tag");
 
@@ -89,15 +90,27 @@ class UpdaterTest {
         Fs.writeFileSync(manifest, haxe.Json.stringify(old));
         var log = Path.join(store.root, "history.log");
         Fs.writeFileSync(log, "preserved");
+        var profiles = Path.join(store.root, "profiles.json");
+        new runner.ProfileStore(store.root).write({
+            selected:"saved-123",
+            items:[{id:"saved-123", name:"Collaudo", config:{
+                directory:root, prompt:"", codexPath:"codex", model:"fake-model",
+                cloud:false, environment:"", branch:"mvp/update-test"
+            }}]
+        });
+        var originalProfiles = Fs.readFileSync(profiles, "utf8");
         function apply() Install.applyRelease(payload, store, old.version, _ -> {});
         check(fails(() -> Install.applyRelease(payload, store, old.version, _ -> {throw "registry";}))
             && runner.Updater.installed(store) == old.version && !Fs.existsSync(store.installLock()), "rollback release");
+        check(Fs.readFileSync(profiles, "utf8") == originalProfiles && Fs.readFileSync(log, "utf8") == "preserved",
+            "profili e log conservati dopo il rollback alla 0.1.11");
         store.acquire("busy");
         check(fails(apply), "task avviato durante il download");
         store.release("busy");
         apply();
         check(runner.Updater.installed(store) == version && Fs.readFileSync(log, "utf8") == "preserved"
             && fails(apply), "release installata, log conservato e conferma obsoleta respinta");
+        check(Fs.readFileSync(profiles, "utf8") == originalProfiles, "profili conservati dopo il passaggio alla 0.1.12");
 
         // Exercise the real fetch/stream path with local Node Response fixtures only.
         var global:Dynamic = js.Syntax.code("globalThis");
