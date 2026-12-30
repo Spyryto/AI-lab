@@ -1,6 +1,6 @@
 {
-  "id": "lab-018-smoke",
-  "prompt": "Conferma la versione del Task Runner sul ramo obiettivo e indica il commit verificato. Non modificare alcun file.",
+  "id": "lab-019-auto-receive",
+  "prompt": "Effettua il checkout del commit obiettivo nell'ambiente Cloud e verifica HEAD. Implementa AI-lab 0.1.8: aggiungi «Ricevi automaticamente» (opt-in, disattivato al ricaricamento o cambio profilo/directory). Controlla l'inbox di origin ogni 15 secondi solo con runner inattivo, senza richieste sovrapposte, e importa i nuovi ID usando la validazione già esistente. Non sostituire un incarico non ancora avviato o modificato manualmente: segnala che un nuovo incarico è disponibile. Non reimportare lo stesso ID a ogni polling e non avviare Codex automaticamente. Riusa la logica esistente; rispetta AGENTS.md, aggiungi test offline, aggiorna manifest e documentazione. Commit e push sul ramo obiettivo, senza force push né merge. Segnala eventuali impedimenti.",
   "model": "",
   "branch": "mvp/runner-firefox"
 }
