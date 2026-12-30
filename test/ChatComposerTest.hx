@@ -3,14 +3,14 @@ import extension.ChatComposer;
 class ChatComposerTest {
     public static function run(check:(Bool, String)->Void):Void {
         // Minimal DOM fixture using the selectors reported by the Firefox user.
-        var editor = makeEditor();
+        var editor:Dynamic = makeEditor();
         var voice = makeButton();
         var submit = makeButton();
         var stop = makeButton();
         var idle = true;
         var generating = false;
         var sending = false;
-        var container = editor;
+        var container:Dynamic = editor;
         for (_ in 0...5) container = container.parentElement;
 
         function controls(selector:String):Array<Dynamic> {
@@ -45,7 +45,7 @@ class ChatComposerTest {
         check(composer.state() == "unknown", "submit già abilitato impedisce scrittura");
 
         editors.push(makeEditor());
-        check(ChatComposer.find(cast document).input == editor, "esclusione editor senza controlli");
+        check((cast ChatComposer.find(cast document).input:Dynamic) == editor, "esclusione editor senza controlli");
     }
 
     static function makeEditor():Dynamic {
