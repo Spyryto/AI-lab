@@ -35,6 +35,9 @@ class Main {
     static var diskProfilesReady = false;
     static var branchesLoading = false;
     static var branchRequestId = 0;
+    static var inboxRequestId = 0;
+    static var pendingConfig:Null<String>;
+    static var assignmentId:Null<String>;
     static var startPending = false;
     static var previousTaskId:Null<String>;
     static var chat:ChatLink;
@@ -48,6 +51,7 @@ class Main {
             button("chatTune").onclick = function(_) checkPage(true);
             button("saveProfile").onclick = function(_) saveProfile();
             button("refreshBranches").onclick = function(_) refreshBranches();
+            button("receiveTask").onclick = function(_) requestAssignment();
             branchSelect().onchange = function(_) settingsChanged();
             input("directory").addEventListener("input", function(_) resetBranches(""));
             button("deleteProfile").onclick = function(_) deleteProfile();
@@ -66,7 +70,10 @@ class Main {
             for (id in ["directory", "codexPath", "model", "cloud", "environment", "skipGitRepoCheck"]) {
                 element(id).addEventListener("input", function(_) settingsChanged());
             }
-            area("prompt").oninput = function(_) controls();
+            area("prompt").oninput = function(_) {
+                setAssignmentId(null);
+                controls();
+            };
             chat = new ChatLink();
             chat.onChange = controls;
             loadProfiles();
@@ -150,6 +157,7 @@ class Main {
     }
 
     static function applyProfile(id:String):Void {
+        setAssignmentId(null);
         var profile = findProfile(id);
         if (profile == null) return;
         var previousProfile = findProfile(selected);
@@ -284,6 +292,47 @@ class Main {
         };
     }
 
+    static function setAssignmentId(id:Null<String>):Void {
+        assignmentId = id;
+        text("assignmentId", id == null ? "" : "ID incarico: " + id);
+    }
+
+    static function requestAssignment():Void {
+        var config = readConfig();
+        pendingConfig = Json.stringify(config);
+        var id = ++inboxRequestId;
+        text("inboxStatus", "Lettura di origin/runner-inbox…");
+        controls();
+        send({kind:RequestKind.Receive, config:config, requestId:id});
+        Browser.window.setTimeout(function() {
+            if (pendingConfig != null && id == inboxRequestId) {
+                pendingConfig = null;
+                text("inboxStatus", "Nessuna risposta dal runner.");
+                controls();
+            }
+        }, 20000);
+    }
+
+    static function receiveAssignment(response:Response):Void {
+        if (pendingConfig == null || response.requestId != inboxRequestId) return;
+        var unchanged = pendingConfig == Json.stringify(readConfig());
+        pendingConfig = null;
+        var task = response.assignment;
+        if (response.message != "" || task == null) {
+            text("inboxStatus", response.message == "" ? "Incarico mancante." : response.message);
+        } else if (!unchanged || StringTools.trim(area("taskJson").value) != "") {
+            text("inboxStatus", "Campi modificati durante la ricezione. Riprova.");
+        } else {
+            area("prompt").value = task.prompt;
+            input("model").value = task.model;
+            resetBranches(task.branch);
+            setAssignmentId(task.id);
+            settingsChanged();
+            text("inboxStatus", "Controlla l’incarico prima di premere Avvia.");
+        }
+        controls();
+    }
+
     static function importTask():Void {
         try {
             var task:Dynamic = Json.parse(area("taskJson").value);
@@ -295,6 +344,7 @@ class Main {
             if (model != null && readConfig().fake == true) throw "Seleziona un profilo Codex reale per impostare il modello.";
             if (branch != null && (!Std.isOfType(branch, String) || !readConfig().cloud))
                 throw "Il ramo richiede un profilo Cloud e una stringa branch.";
+            setAssignmentId(null);
             area("prompt").value = prompt;
             if (branch != null) resetBranches(branch);
             if (model != null) input("model").value = model;
@@ -327,6 +377,8 @@ class Main {
         startPending = false;
         diagnosing = false;
         diskProfilesRequested = diskProfilesLoading = diskProfilesReady = false;
+        if (pendingConfig != null) text("inboxStatus", "Ricezione interrotta.");
+        pendingConfig = null;
         branchesLoading = false;
         diagnosticId++;
         check("runner", "error", previous.error == null ? "Host disconnesso" : previous.error.message);
@@ -413,7 +465,9 @@ class Main {
         startPending = true;
         text("error", "");
         controls();
-        send({kind:RequestKind.Start, config:readConfig()});
+        var config = readConfig();
+        if (assignmentId != null) config.assignmentId = assignmentId;
+        send({kind:RequestKind.Start, config:config});
     }
 
     static function send(request:Request):Void {
@@ -434,6 +488,10 @@ class Main {
         }
         if (response.kind == "profiles-saved") {
             text("profileStatus", response.message == "" ? "Profili salvati sul PC." : response.message);
+            return;
+        }
+        if (response.kind == "receive") {
+            receiveAssignment(response);
             return;
         }
         if (response.kind == "branches") {
@@ -522,6 +580,7 @@ class Main {
         var reason = !connected ? "Connetti il runner locale." :
             startPending ? "Avvio in corso…" :
             !profilesReady || diskProfilesLoading ? "Caricamento profili…" :
+            pendingConfig != null ? "Ricezione incarico…" :
             branchesLoading ? "Lettura rami…" :
             chat.busy ? "Attendi la conclusione dell’invio a ChatGPT." :
             diagnosing ? "Diagnostica in corso…" :
@@ -530,8 +589,10 @@ class Main {
             StringTools.trim(area("taskJson").value) != "" ? "Importa l'incarico JSON o svuota il campo JSON." :
             StringTools.trim(config.prompt) == "" ? "Scrivi un incarico." : "";
         element("branchPanel").hidden = config.fake == true || !config.cloud;
-        button("refreshBranches").disabled = !connected || branchesLoading || running || diagnosing || startPending ||
+        button("refreshBranches").disabled = !connected || pendingConfig != null || branchesLoading || running || diagnosing || startPending ||
             StringTools.trim(config.directory) == "";
+        button("receiveTask").disabled = button("refreshBranches").disabled || config.fake == true ||
+            locked || !profilesReady || diskProfilesLoading || StringTools.trim(area("taskJson").value) != "";
         select().disabled = !profilesReady || diskProfilesLoading;
         button("saveProfile").disabled = !profilesReady || diskProfilesLoading;
         button("deleteProfile").disabled = !profilesReady || diskProfilesLoading;

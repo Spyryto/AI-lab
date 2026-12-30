@@ -9,6 +9,7 @@ import runner.Node.Subprocess;
 import runner.TaskRunner;
 import runner.TaskStore;
 import runner.Diagnostics;
+import runner.Inbox;
 import runner.RemoteBranches;
 import runner.ProfileStore;
 import shared.Protocol.RequestKind;
@@ -127,6 +128,44 @@ class TestMain {
             rejected = true;
         }
         check(rejected, "ramo assente rifiutato");
+        testInbox(repository, origin);
+    }
+
+    static function testInbox(repository:String, origin:String):Void {
+        var publisher = Path.join(root, "publisher");
+        git(directory, ["clone", "-b", "main", origin, publisher]);
+        var payload = Json.stringify({id:"lab-17", prompt:"Verifica\nè", model:"demo", branch:"mvp/test", directory:"ignored"});
+        Fs.writeFileSync(Path.join(publisher, "task.json"), payload);
+        git(publisher, ["add", "task.json"]);
+        git(publisher, ["-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "-c", "commit.gpgsign=false", "commit", "-m", "Inbox"]);
+        git(publisher, ["push", "origin", "HEAD:refs/heads/runner-inbox"]);
+
+        var task = config("", true);
+        task.directory = repository;
+        var local = Path.join(repository, "task.json");
+        Fs.writeFileSync(local, "indice");
+        git(repository, ["add", "task.json"]);
+        Fs.writeFileSync(local, "bozza");
+        var head = git(repository, ["rev-parse", "HEAD"]);
+        var received = Inbox.receive(task);
+        check(received.id == "lab-17" && received.prompt == "Verifica\nè" &&
+            received.model == "demo" && received.branch == "mvp/test", "ricezione da origin");
+        check(task.directory == repository && !Reflect.hasField(received, "directory"), "solo campi autorizzati");
+        check(git(repository, ["rev-parse", "HEAD"]) == head && git(repository, ["branch", "--show-current"]) == "main" &&
+            git(repository, ["show", ":task.json"]) == "indice" && Fs.readFileSync(local, "utf8") == "bozza",
+            "HEAD, ramo, indice e bozza invariati");
+        for (invalid in ["{", "{}", StringTools.replace(payload, "mvp/test", "../bad"),
+                StringTools.replace(payload, "demo", "--help")]) {
+            var rejected = false;
+            try Inbox.parse(invalid, true) catch (_:Dynamic) rejected = true;
+            check(rejected, "incarico non valido rifiutato");
+        }
+        git(publisher, ["push", "origin", "--delete", "runner-inbox"]);
+        var failed = false;
+        try Inbox.receive(task) catch (_:Dynamic) failed = true;
+        check(failed, "nessun riuso di dati obsoleti dopo un fetch fallito");
+        git(publisher, ["push", "origin", "HEAD:refs/heads/runner-inbox"]);
     }
 
     static function git(directory:String, args:Array<String>):String {
@@ -237,6 +276,12 @@ class TestMain {
                 check(response.kind != "error", "risposta nativa senza errori");
                 if (response.kind == "diagnostics") {
                     check(response.requestId == 42 && response.diagnostics.codex.level == "ok", "diagnostica via Native Messaging");
+                    var inboxConfig = config("", true);
+                    inboxConfig.directory = Path.join(root, "branch-repo");
+                    host.stdin.write(frame({kind:RequestKind.Receive, config:inboxConfig, requestId:43}));
+                } else if (response.kind == "receive") {
+                    check(response.requestId == 43 && response.message == "" && response.assignment.id == "lab-17" &&
+                        response.task == null && !response.locked, "ricezione via Native Messaging senza avvio");
                     host.stdin.write(frame({kind:RequestKind.Start, config:config("native")}));
                 } else if (response.kind == "profiles") {
                     if (!profilesSaved) {

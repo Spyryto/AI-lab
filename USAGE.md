@@ -1,8 +1,8 @@
-# AI-lab 0.1.6 — sviluppo
+# AI-lab 0.1.7 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica `ai-lab-windows-0.1.6` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
+1. Scarica `ai-lab-windows-0.1.7` dagli artifact della CI e scompatta lo ZIP in una cartella stabile.
 2. Esegui `install.bat`. Registra il native host per l'utente Windows corrente, senza privilegi amministrativi. Se sposti la cartella, riesegui l'installer.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona `extension/manifest.json`.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
@@ -16,6 +16,25 @@ La versione temporanea va ricaricata dopo il riavvio di Firefox. Non è firmata.
 ## Test senza utilizzare Codex
 
 Seleziona **Fake Codex · offline**, lascia la directory vuota e premi **Avvia**. Con prompt `Prova` dovrai vedere `Completato` e `Risultato: Prova`. Il simulatore incluso nel pacchetto non contatta OpenAI.
+
+## Ricevi incarico
+
+Pubblica un file UTF-8 `task.json` nella radice del ramo `runner-inbox` di `origin`. Esempio per un profilo Cloud
+
+```json
+{
+  "id": "lab-017",
+  "prompt": "Controlla i test e riassumi i risultati.",
+  "model": "",
+  "branch": "mvp/runner-firefox"
+}
+```
+
+I quattro campi sono stringhe obbligatorie. Usa un ID e un prompt non vuoti. Lascia `model` o `branch` a `""` per il default della CLI. Per Codex locale serve `branch` vuoto. Il runner ignora i campi extra.
+
+Connetti il runner, scegli un profilo Codex reale, indica la directory del repository e premi **Ricevi incarico**. La ricezione sostituisce prompt, modello e ramo nella sidebar e mostra l’ID. Controlla il contenuto prima di premere **Avvia**. Solo allora parte Codex. L’ID ricevuto viene registrato in `config.assignmentId` separatamente dall’ID di esecuzione. Modificare il prompt o applicare un profilo rimuove l’ID ricevuto.
+
+Git aggiorna il riferimento locale `origin/runner-inbox` e legge il file direttamente dal commit. HEAD, indice e file di lavoro restano invariati. Se il recupero fallisce, la sidebar conserva i campi precedenti. L’incarico resta sul remoto e può essere ricevuto di nuovo.
 
 ## Profili e connessioni
 

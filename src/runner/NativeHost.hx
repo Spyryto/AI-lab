@@ -53,6 +53,15 @@ class NativeHost {
             var request:Request = Json.parse(body);
             switch (request.kind) {
                 case RequestKind.Status: send(runner.snapshot());
+                case RequestKind.Receive:
+                    var response = runner.snapshot("", "receive");
+                    response.requestId = request.requestId;
+                    try {
+                        response.assignment = Inbox.receive(request.config);
+                    } catch (error:Dynamic) {
+                        response.message = Std.string(error);
+                    }
+                    send(response);
                 case RequestKind.Branches:
                     var response = runner.snapshot("", "branches");
                     response.requestId = request.requestId;

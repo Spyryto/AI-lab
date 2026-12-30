@@ -9,6 +9,7 @@ enum abstract TaskStatus(String) to String {
 }
 
 typedef TaskConfig = {
+    @:optional var assignmentId:String;
     var directory:String;
     var prompt:String;
     var codexPath:String;
@@ -19,6 +20,13 @@ typedef TaskConfig = {
     @:optional var skipGitRepoCheck:Bool;
     @:optional var branch:String;
     @:optional var branchCommit:String;
+}
+
+typedef Assignment = {
+    var id:String;
+    var prompt:String;
+    var model:String;
+    var branch:String;
 }
 
 typedef RemoteBranch = {
@@ -65,6 +73,7 @@ enum abstract RequestKind(String) to String {
     var Acknowledge = "acknowledge";
     var Diagnose = "diagnose";
     var Branches = "branches";
+    var Receive = "receive";
     var LoadProfiles = "load-profiles";
     var SaveProfiles = "save-profiles";
 }
@@ -84,6 +93,7 @@ typedef Response = {
     var canCancel:Bool;
     @:optional var diagnostics:DiagnosticReport;
     @:optional var branches:Array<RemoteBranch>;
+    @:optional var assignment:Assignment;
     @:optional var profiles:ProfileData;
     @:optional var requestId:Int;
 }

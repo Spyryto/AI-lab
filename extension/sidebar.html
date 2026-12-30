@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <span class="version">0.1.6</span>
+    <span class="version">0.1.7</span>
   </header>
   <section>
     <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
@@ -70,6 +70,9 @@
   </section>
   <section>
     <h2>Incarico</h2>
+    <button id="receiveTask">Ricevi incarico</button>
+    <div id="inboxStatus" role="status"></div>
+    <div id="assignmentId"></div>
     <label for="prompt" class="visually-hidden">Testo da inviare a Codex</label>
     <textarea id="prompt" rows="5" placeholder="Testo da inviare a Codex"></textarea>
     <details>
