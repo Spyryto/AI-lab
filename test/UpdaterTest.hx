@@ -1,0 +1,128 @@
+import haxe.io.Bytes;
+import js.lib.Promise;
+import runner.Install;
+import runner.Node.Buffer;
+import runner.Node.Fs;
+import runner.Node.Path;
+import runner.TaskStore;
+import tooling.Package;
+import tooling.Payload;
+import tooling.Release;
+import tooling.VerifiedPackage;
+
+class UpdaterTest {
+    static function fails(action:Void->Void):Bool {
+        try {
+            action();
+            return false;
+        } catch (_:Dynamic) {
+            return true;
+        }
+    }
+
+    public static function run(root:String, check:(Bool, String)->Void):Void {
+        check(Release.newer("0.1.10", "0.1.9") && Release.newer("1.0.0", "0.99.99")
+            && !Release.newer("0.1.11", "0.1.11") && !Release.newer("0.9.9", "0.10.0"), "ordine numerico release");
+        for (invalid in ["0.1.11-rc", "0.01.11", "0.1", "0.1.11/extra"])
+            check(fails(() -> Release.newer(invalid, "0.1.9")), "versione non valida " + invalid);
+
+        var version = Payload.version(".");
+        var filename = 'ai-lab-windows-$version.zip';
+        var base = 'https://github.com/Spyryto/AI-lab/releases/download/v$version/';
+        function metadata() {
+            return {tag_name:"v" + version, draft:false, prerelease:false, assets:[
+                for (suffix in ["", ".sha256"]) {name:filename + suffix, browser_download_url:base + filename + suffix}
+            ]};
+        }
+        var invalid = metadata();
+        invalid.draft = true;
+        check(fails(() -> new Release(invalid)), "bozza respinta");
+        invalid = metadata();
+        invalid.prerelease = true;
+        check(fails(() -> new Release(invalid)), "prerelease respinta");
+        invalid = metadata();
+        invalid.assets.pop();
+        check(fails(() -> new Release(invalid)), "checksum assente");
+        invalid = metadata();
+        invalid.assets.push(invalid.assets[0]);
+        check(fails(() -> new Release(invalid)), "ZIP duplicato");
+        invalid = metadata();
+        invalid.assets[0].name = "ai-lab-windows.zip";
+        check(fails(() -> new Release(invalid)), "ZIP senza versione");
+        invalid = metadata();
+        invalid.assets[1].browser_download_url = "https://example.org/" + filename + ".sha256";
+        check(fails(() -> new Release(invalid)), "origine checksum non ufficiale");
+
+        var release = new Release(metadata());
+        var path = Path.join(root, "release", filename);
+        var bytes = Bytes.ofHex(Fs.readFileSync(path, "hex"));
+        var checksum = Fs.readFileSync(path + ".sha256", "utf8");
+        var payload = new VerifiedPackage(release, bytes, checksum);
+        check(fails(() -> new VerifiedPackage(release, bytes, checksum.substr(1))), "digest errato");
+        check(fails(() -> new VerifiedPackage(release, bytes, checksum + checksum)), "checksum ambiguo");
+        check(fails(() -> new VerifiedPackage(release, bytes, StringTools.replace(checksum, filename, "other.zip"))),
+            "checksum riferito ad altro ZIP");
+
+        function reject(data:Bytes, reason:String) {
+            var hash = haxe.crypto.Sha256.make(data).toHex() + "  " + filename + "\n";
+            check(fails(() -> new VerifiedPackage(release, data, hash)), reason);
+        }
+        for (name in ["../evil.bat", "..\\evil.bat", "unknown.bat"]) {
+            var data = bytes.sub(0, bytes.length);
+            data.blit(30, Bytes.ofString(name), 0, name.length);
+            reject(data, "percorso respinto " + name);
+        }
+        var damaged = bytes.sub(0, bytes.length);
+        var central = bytes.getInt32(bytes.length - 6);
+        damaged.set(central + 38, 1);
+        reject(damaged, "attributi directory centrale");
+        reject(bytes.sub(0, bytes.length - 1), "ZIP troncato");
+        var source = Path.join(root, "package");
+        var manifestPath = Path.join(source, "extension", "manifest.json");
+        var old = haxe.Json.parse(Fs.readFileSync(manifestPath, "utf8"));
+        old.version = "0.1.10";
+        reject(Package.encode(file -> file == "extension/manifest.json" ? Bytes.ofString(haxe.Json.stringify(old))
+            : Bytes.ofHex(Fs.readFileSync(Path.join(source, file), "hex"))), "manifest diverso dal tag");
+
+        var store = new TaskStore(Path.join(root, "update user"));
+        var manifest = Install.update(source, store, _ -> {});
+        Fs.writeFileSync(manifest, haxe.Json.stringify(old));
+        var log = Path.join(store.root, "history.log");
+        Fs.writeFileSync(log, "preserved");
+        function apply() Install.applyRelease(payload, store, old.version, _ -> {});
+        check(fails(() -> Install.applyRelease(payload, store, old.version, _ -> {throw "registry";}))
+            && runner.Updater.installed(store) == old.version && !Fs.existsSync(store.installLock()), "rollback release");
+        store.acquire("busy");
+        check(fails(apply), "task avviato durante il download");
+        store.release("busy");
+        apply();
+        check(runner.Updater.installed(store) == version && Fs.readFileSync(log, "utf8") == "preserved"
+            && fails(apply), "release installata, log conservato e conferma obsoleta respinta");
+
+        // Exercise the real fetch/stream path with local Node Response fixtures only.
+        var global:Dynamic = js.Syntax.code("globalThis");
+        var original = global.fetch;
+        var cdn = "https://release-assets.githubusercontent.com/fixture";
+        global.fetch = function(url:String, options:Dynamic) {
+            var response:Dynamic = switch url {
+                case "https://api.github.com/repos/Spyryto/AI-lab/releases/latest":
+                    js.Syntax.code("new Response({0})", haxe.Json.stringify(metadata()));
+                case _ if (url == base + filename + ".sha256"): js.Syntax.code("new Response({0})", checksum);
+                case _ if (url == base + filename): js.Syntax.code("Response.redirect({0}, 302)", cdn);
+                case _ if (url == cdn): js.Syntax.code("new Response({0})", Buffer.from(bytes.toHex(), "hex"));
+                default: throw "URL inatteso " + url;
+            };
+            return Promise.resolve(response);
+        };
+        Release.latest().then(value -> value.fetchPackage()).then(function(downloaded:VerifiedPackage) {
+            check(downloaded.version == version, "download simulato con redirect CDN");
+            global.fetch = (_, _) -> Promise.resolve(js.Syntax.code("new Response(null, {status: 403})"));
+            return Release.latest();
+        }).then(function(_) {
+            check(false, "errore HTTP ignorato");
+        }, function(error:Dynamic) {
+            global.fetch = original;
+            check(Std.string(error).indexOf("HTTP 403") >= 0, "errore HTTP propagato");
+        });
+    }
+}

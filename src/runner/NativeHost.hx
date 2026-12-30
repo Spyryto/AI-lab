@@ -53,6 +53,16 @@ class NativeHost {
         try {
             var request:Request = Json.parse(body);
             switch (request.kind) {
+                case RequestKind.CheckUpdate:
+                    var response = runner.snapshot("", "update");
+                    var current = Updater.installed(runner.store);
+                    tooling.Release.latest().then(function(release) {
+                        response.message = Updater.information(current, release);
+                        send(response);
+                    }).catchError(function(_:Dynamic) {
+                        response.message = "Verifica GitHub non disponibile.";
+                        send(response);
+                    });
                 case RequestKind.Status: send(runner.snapshot());
                 case RequestKind.Receive:
                     pendingAssignment = null;

@@ -34,10 +34,17 @@ class Package {
         Fs.mkdirSync(release, {recursive:true});
         var filename = name + ".zip";
         var archive = Path.join(release, filename);
+        var bytes = encode(file -> Bytes.ofHex(Fs.readFileSync(Path.join(destination, file), "hex")));
+        Fs.writeFileSync(archive, Buffer.from(bytes.toHex(), "hex"));
+        var digest = haxe.crypto.Sha256.make(bytes).toHex();
+        Fs.writeFileSync(archive + ".sha256", digest + "  " + filename + "\n");
+    }
+
+    public static function encode(read:String->Bytes):Bytes {
         var output = new BytesOutput();
         var writer = new Writer(output);
         for (file in Payload.files) {
-            var data = Bytes.ofHex(Fs.readFileSync(Path.join(destination, file), "hex"));
+            var data = read(file);
             // Stable timestamps and forward slashes keep entries independent of the build host.
             writer.writeEntryHeader({
                 fileName:file, fileTime:new Date(2000, 0, 1, 0, 0, 0),
@@ -46,9 +53,6 @@ class Package {
             output.write(data);
         }
         writer.writeCDR();
-        var bytes = output.getBytes();
-        Fs.writeFileSync(archive, Buffer.from(bytes.toHex(), "hex"));
-        var digest = haxe.crypto.Sha256.make(bytes).toHex();
-        Fs.writeFileSync(archive + ".sha256", digest + "  " + filename + "\n");
+        return output.getBytes();
     }
 }

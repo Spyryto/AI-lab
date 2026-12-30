@@ -35,7 +35,8 @@ class TaskStore {
         // status() translates a running task without a lease to Unknown. Inspect the stored state directly.
         if (Fs.existsSync(latestPath)) {
             var task = readTask(Fs.readFileSync(latestPath, "utf8"));
-            if (task == null || task.status == TaskStatus.Running) throw "Task attivo o stato mancante.";
+            if (task == null || ![TaskStatus.Succeeded, TaskStatus.Failed, TaskStatus.Interrupted].contains(task.status))
+                throw "Task attivo o stato incerto.";
         }
     }
 
