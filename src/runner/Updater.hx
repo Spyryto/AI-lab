@@ -7,8 +7,11 @@ import tooling.Payload;
 import tooling.Release;
 
 class Updater {
-    public static function installed(store:TaskStore):String {
-        return Payload.version(Path.join(store.root, "install"));
+    public static function installed(store:TaskStore, ?origin:String):String {
+        var target = InstallPath.selected(store);
+        if (origin != null && Path.relative(origin, target) != "")
+            throw "Copia non attiva. Eseguire update.bat da " + target;
+        return Payload.version(target);
     }
 
     public static function information(current:String, release:Release):String {
@@ -18,7 +21,8 @@ class Updater {
 
     public static function run(checkOnly:Bool):Void {
         var store = new TaskStore();
-        var current = installed(store);
+        var origin = Path.dirname(Path.resolve(Process.argv[1]));
+        var current = installed(store, origin);
         Release.latest().then(function(release) {
             Process.stdout.write(information(current, release) + "\n");
             if (checkOnly || !Release.newer(release.version, current)) return;
@@ -32,7 +36,7 @@ class Updater {
                 return;
             }
             release.fetchPackage().then(function(payload) {
-                var manifest = Install.applyRelease(payload, store, current);
+                var manifest = Install.applyRelease(payload, store, current, origin);
                 Process.stdout.write("Aggiornamento completato. Ricarica in about:debugging:\n" + manifest + "\n");
             }).catchError(failure);
         }).catchError(failure);

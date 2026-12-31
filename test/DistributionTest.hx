@@ -96,5 +96,26 @@ class DistributionTest {
         check(!Fs.existsSync(Path.join(target, "profiles.json")) && Fs.readFileSync(profile, "utf8") == "original"
             && Fs.readFileSync(state, "utf8") == '{"status":"succeeded"}'
             && Fs.readFileSync(Path.join(store.root, "latest.json"), "utf8") == id, "profili e stato invariati");
+
+        var unknown = Path.join(root, "unknown");
+        Fs.mkdirSync(unknown, {recursive:true});
+        Fs.copyFileSync(registered, Path.join(unknown, "native-host.json"));
+        var extra = Path.join(target, "extension", "personal.txt");
+        Fs.writeFileSync(extra, "keep");
+        check(fails(update) && Fs.readFileSync(extra, "utf8") == "keep", "file estraneo preservato");
+        Fs.unlinkSync(extra);
+        for (invalid in ["", "relative", unknown, source, Path.join(source, "nested"), root,
+                store.root, Path.join(store.root, "inbox", "program"), Path.join(target, "nested"), profile]) {
+            check(fails(() -> Install.update(source, store, register, null, invalid))
+                && !Fs.existsSync(store.installLock()), "destinazione respinta: " + invalid);
+        }
+        if (runner.Node.Process.platform == "win32") {
+            for (invalid in ["C:", "C:\\", "C:\\Tools.\\AI-lab", "C:\\NUL", "C:\\Tools:stream"])
+                check(fails(() -> runner.InstallPath.absolute(invalid)), "percorso Windows respinto: " + invalid);
+        }
+        var settings = runner.InstallPath.settings(store);
+        Fs.writeFileSync(settings, "invalid");
+        check(fails(update) && Fs.readFileSync(settings, "utf8") == "invalid",
+            "configurazione illeggibile non causa ritorno al percorso predefinito");
     }
 }

@@ -1,6 +1,7 @@
 import haxe.io.Bytes;
 import js.lib.Promise;
 import runner.Install;
+import runner.InstallPath;
 import runner.Node.Buffer;
 import runner.Node.Fs;
 import runner.Node.Path;
@@ -80,8 +81,8 @@ class UpdaterTest {
         var source = Path.join(root, "package");
         var manifestPath = Path.join(source, "extension", "manifest.json");
         var old = haxe.Json.parse(Fs.readFileSync(manifestPath, "utf8"));
-        old.version = "0.1.11";
-        check(version == "0.1.12" && Release.newer(version, old.version), "aggiornamento 0.1.11 → 0.1.12");
+        old.version = "0.1.12";
+        check(version == "0.1.13" && Release.newer(version, old.version), "aggiornamento 0.1.12 → 0.1.13");
         reject(Package.encode(file -> file == "extension/manifest.json" ? Bytes.ofString(haxe.Json.stringify(old))
             : Bytes.ofHex(Fs.readFileSync(Path.join(source, file), "hex"))), "manifest diverso dal tag");
 
@@ -99,18 +100,54 @@ class UpdaterTest {
             }}]
         });
         var originalProfiles = Fs.readFileSync(profiles, "utf8");
-        function apply() Install.applyRelease(payload, store, old.version, _ -> {});
-        check(fails(() -> Install.applyRelease(payload, store, old.version, _ -> {throw "registry";}))
+        var standard = Path.join(store.root, "install");
+        check(!Fs.existsSync(InstallPath.settings(store)), "0.1.12 senza configurazione");
+        Install.applyRelease(payload, store, old.version, standard, _ -> {});
+        check(Payload.version(standard) == version, "upgrade nella destinazione storica");
+        Fs.writeFileSync(manifest, haxe.Json.stringify(old));
+
+        var custom = Path.join(root, "Program Files", "AI lab");
+        var legacyBatch = Path.join(standard, "update.bat");
+        function reject(_:String):Void throw "registry";
+        check(fails(() -> Install.update(source, store, reject, null, custom))
+            && InstallPath.selected(store) == standard && Fs.existsSync(legacyBatch)
+            && !Fs.existsSync(custom), "cambio fallito ripristina il launcher precedente");
+        var registered = "";
+        var customManifest = Install.update(source, store, path -> registered = path, null, custom);
+        var host = haxe.Json.parse(Fs.readFileSync(registered, "utf8"));
+        check(customManifest == Path.join(custom, "extension", "manifest.json")
+            && registered == Path.join(custom, "native-host.json") && host.path == Path.join(custom, "native-host.cmd")
+            && Fs.readFileSync(host.path, "utf8").indexOf(Path.join(custom, "runner.js")) >= 0,
+            "manifest e launcher nella destinazione personalizzata");
+        check(Payload.version(standard) == old.version && Fs.existsSync(legacyBatch + ".disabled")
+            && !Fs.existsSync(legacyBatch), "copia precedente conservata con updater 0.1.12 disabilitato");
+        check(Install.update(source, new TaskStore(store.root), _ -> {}) == customManifest,
+            "installazione senza argomenti riusa la scelta");
+        var other = Path.join(root, "other install");
+        check(fails(() -> Install.update(source, store, reject, null, other))
+            && InstallPath.selected(store) == custom && !Fs.existsSync(other), "configurazione ripristinata");
+        Fs.writeFileSync(customManifest, haxe.Json.stringify(old));
+        check(fails(() -> runner.Updater.installed(store, standard))
+            && fails(() -> Install.applyRelease(payload, store, old.version, standard, _ -> {}))
+            && Payload.version(custom) == old.version, "copia obsoleta respinta anche a parità di versione");
+
+        function apply() Install.applyRelease(payload, store, old.version, custom, _ -> {});
+        check(fails(() -> Install.applyRelease(payload, store, old.version, custom, reject))
             && runner.Updater.installed(store) == old.version && !Fs.existsSync(store.installLock()), "rollback release");
         check(Fs.readFileSync(profiles, "utf8") == originalProfiles && Fs.readFileSync(log, "utf8") == "preserved",
-            "profili e log conservati dopo il rollback alla 0.1.11");
+            "profili e log conservati dopo il rollback alla 0.1.12");
         store.acquire("busy");
         check(fails(apply), "task avviato durante il download");
         store.release("busy");
         apply();
         check(runner.Updater.installed(store) == version && Fs.readFileSync(log, "utf8") == "preserved"
             && fails(apply), "release installata, log conservato e conferma obsoleta respinta");
-        check(Fs.readFileSync(profiles, "utf8") == originalProfiles, "profili conservati dopo il passaggio alla 0.1.12");
+        check(Fs.readFileSync(profiles, "utf8") == originalProfiles, "profili conservati dopo il passaggio alla 0.1.13");
+
+        check(Install.update(source, store, _ -> {}, null, standard) == manifest
+            && InstallPath.selected(store) == standard && Fs.existsSync(legacyBatch)
+            && Fs.existsSync(customManifest) && fails(() -> runner.Updater.installed(store, custom)),
+            "ritorno alla cartella predefinita senza cancellare la copia personalizzata");
 
         // Exercise the real fetch/stream path with local Node Response fixtures only.
         var global:Dynamic = js.Syntax.code("globalThis");

@@ -1,25 +1,25 @@
-# AI-lab 0.1.12 — sviluppo
+# AI-lab 0.1.13 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Scarica l’artifact CI `ai-lab-windows-0.1.12` oppure lo ZIP di una release disponibile. Estrai tutto in una cartella temporanea separata da `%USERPROFILE%\.ai-lab`.
-2. Attendi la conclusione dei task, chiudi la sidebar AI-lab in tutte le finestre di Firefox ed esegui `install.bat` dalla cartella estratta. Conferma con **S** solo a sidebar chiusa. Il programma copia i file in `%USERPROFILE%\.ai-lab\install` e registra `native-host.json` da lì in HKCU senza privilegi amministrativi.
-3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona **`%USERPROFILE%\.ai-lab\install\extension\manifest.json`**. L’installer stampa il percorso completo. Ora puoi eliminare la cartella estratta.
+1. Estrai l’artifact CI `ai-lab-windows-0.1.13` in una cartella temporanea separata dalla destinazione e da `%USERPROFILE%\.ai-lab`.
+2. Termina i task e chiudi la sidebar AI-lab in tutte le finestre. Dalla cartella estratta esegui `install.bat` e conferma con **S**. La destinazione iniziale è `%USERPROFILE%\.ai-lab\install`. Per scegliere una nuova cartella dedicata usa ad esempio `install.bat --install-dir "D:\Tools\AI-lab"`. Le installazioni successive senza argomenti riusano la scelta. Profili, inbox, stato e log restano in `%USERPROFILE%\.ai-lab`.
+3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona il file `extension\manifest.json` indicato dall’installer. Se cambi destinazione, rimuovi prima la vecchia estensione temporanea e carica il nuovo manifest. La vecchia installazione resta sul disco. Usa solo la nuova copia (il vecchio `update.bat` della 0.1.12 viene rinominato in `update.bat.disabled`). Puoi eliminare la cartella estratta.
 4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
 
 ## Aggiornamenti Windows
 
-Per il collaudo 0.1.11 → 0.1.12 salva e seleziona un profilo nella 0.1.11. Finché la 0.1.12 non è pubblicata, usa `install.bat` dall’artifact estratto e ricarica l’estensione. Verifica che la sidebar mostri 0.1.12 e che selezione e configurazione del profilo siano invariate. I test automatici simulano anche un errore di registrazione e verificano il ritorno alla 0.1.11 con profili e log intatti.
+Per passare dalla 0.1.12 alla candidata non pubblicata usa l’artifact CI come sopra. A percorso invariato scegli **Ricarica** in Firefox.
 
-Dalla 0.1.11 puoi controllare la disponibilità da **Connessioni → Aggiornamenti → Controlla su GitHub** oppure con `node "%USERPROFILE%\.ai-lab\install\runner.js" update --check` in cmd. Il controllo è manuale e legge solo i metadati pubblici. In assenza di release pubbliche accessibili, con limiti API o errori di rete la verifica fallisce e l’installazione resta invariata.
+Per controllare le release pubblicate usa **Connessioni → Aggiornamenti → Controlla su GitHub** oppure `node runner.js update --check` nella cartella di installazione attiva. Il controllo è manuale e legge solo i metadati pubblici. In assenza di release pubbliche accessibili, con limiti API o errori di rete la verifica fallisce e l’installazione resta invariata.
 
 1. Termina i task e chiudi la sidebar AI-lab in tutte le finestre. Se lo stato è sconosciuto, verifica prima Codex e completa un task manuale, anche Fake, dopo aver risolto eventuali blocchi.
-2. Avvia `%USERPROFILE%\.ai-lab\install\update.bat`. Confronta le versioni mostrate. Solo **S** conferma la chiusura delle sidebar e autorizza il download della nuova versione. Il runner non può verificare direttamente la chiusura di tutte le finestre.
+2. Avvia `update.bat` dalla cartella attiva. Confronta le versioni mostrate. Solo **S** conferma la chiusura delle sidebar e autorizza il download della nuova versione. Il runner non può verificare direttamente la chiusura di tutte le finestre.
 3. Dopo l’installazione scegli **Ricarica** in `about:debugging#/runtime/this-firefox`. L’estensione temporanea non si aggiorna automaticamente.
 
 Il runner consulta [l’ultima release stabile di Spyryto/AI-lab](https://github.com/Spyryto/AI-lab/releases/latest) tramite l’API GitHub. Accetta tag `vX.Y.Z`, confronta numericamente le tre parti e richiede `ai-lab-windows-X.Y.Z.zip` e il relativo `.zip.sha256`. Verifica SHA-256 prima dell’estrazione. Il checksum protegge dagli errori di integrità, ma chi controlla la release può sostituire entrambi i file. Sono supportati solo ZIP del packager corrente, fino a 16 MiB, con gli stessi percorsi, ordine e formato. Se il formato cambia, usa il pacchetto ufficiale con l’installazione manuale.
 
-L’installer rifiuta un task in esecuzione o un lock `active.json` anche se illeggibile. Verifica prima il task, senza cancellare il lock. Durante l’installazione `install.lock` blocca altri installer e nuovi avvii. Il pacchetto viene preparato in una cartella adiacente e sostituisce solo `install`. Profili, inbox, stato e log restano al loro posto. Se la sostituzione o la registrazione fallisce, l’installer tenta di ripristinare la copia precedente. Se anche il ripristino fallisce, conserva la cartella indicata nell’errore per il recupero manuale.
+L’installer rifiuta un task in esecuzione o un lock `active.json` anche se illeggibile. Verifica prima il task, senza cancellare il lock. Durante l’installazione `install.lock` blocca altri installer e nuovi avvii. Il pacchetto viene preparato in una cartella adiacente e sostituisce solo la directory del programma. Profili, inbox, stato e log restano al loro posto. Se la sostituzione o la registrazione fallisce, l’installer tenta di ripristinare la copia precedente. Se anche il ripristino fallisce, conserva la cartella indicata nell’errore per il recupero manuale.
 
 Se Codex non viene rilevato, in Configurazione indica il percorso assoluto di `codex.js` (installazione npm) o `codex.exe`. Non usare i wrapper `.cmd`/`.bat`. Il runner verifica i flag con `codex exec --help`; il supporto Cloud, modello e ambiente dipende dalla CLI installata. Si usa l'autenticazione e la configurazione della CLI esistente.
 
@@ -113,10 +113,10 @@ Dopo un'interruzione, solo dopo aver verificato che il task non sia più attivo:
 
 Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node build/test.js`, `node build/package.js`. Nessun account Codex richiesto per i test.
 
-I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella `%USERPROFILE%\.ai-lab\install`.
+I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella di installazione attiva.
 
 ## Distribuzione
 
-La CI carica solo `build/package/` e GitHub lo comprime una volta. Il packager genera separatamente `build/release/ai-lab-windows-0.1.12.zip` e `ai-lab-windows-0.1.12.zip.sha256`. Per verificare lo ZIP della release prima di estrarlo, confronta il primo campo del file SHA-256 con il risultato di `Get-FileHash .\ai-lab-windows-0.1.12.zip -Algorithm SHA256` in PowerShell. Il checksum riguarda esclusivamente lo ZIP della release.
+La CI carica solo `build/package/` e GitHub lo comprime una volta. Il packager genera separatamente `build/release/ai-lab-windows-0.1.13.zip` e `ai-lab-windows-0.1.13.zip.sha256`. Per verificare lo ZIP della release prima di estrarlo, confronta il primo campo del file SHA-256 con il risultato di `Get-FileHash .\ai-lab-windows-0.1.13.zip -Algorithm SHA256` in PowerShell. Il checksum riguarda esclusivamente lo ZIP della release.
 
-In GitHub Actions, **Prepare draft release** si avvia solo manualmente sul ramo scelto. Dopo build e test Windows crea una bozza per il commit selezionato con tag proposto `v0.1.12` e allega ZIP e checksum. Verifica commit, versione e allegati prima dell’eventuale pubblicazione manuale. Nessuna firma Mozilla e nessun aggiornamento autonomo.
+In GitHub Actions, **Prepare draft release** si avvia solo manualmente sul ramo scelto. Dopo build e test Windows crea una bozza per il commit selezionato con tag proposto `v0.1.13` e allega ZIP e checksum. Verifica commit, versione e allegati prima dell’eventuale pubblicazione manuale. Nessuna firma Mozilla e nessun aggiornamento autonomo.
