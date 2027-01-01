@@ -134,6 +134,19 @@ class SidebarInboxTest {
         check(tick == null && !field("autoReceive").checked, "ricezione disattivata all'apertura");
         enable();
         var before = messages.length;
+        field("taskJson").value = "{}";
+        field("taskJson").oninput(null);
+        check(field("receiveTask").disabled && field("autoStart").disabled &&
+            field("autoStartStatus").textContent == "Ricezione manuale bloccata dal JSON.", "JSON nella sidebar");
+        field("receiveTask").onclick(null);
+        check(messages.length == before, "ricezione manuale bloccata anche nel gestore");
+        tick();
+        receive("protected");
+        check(field("prompt").value == "" && field("taskJson").value == "{}", "polling preserva la bozza JSON");
+        field("taskJson").value = "  ";
+        field("taskJson").oninput(null);
+        check(!field("receiveTask").disabled && !field("autoStart").disabled, "spazi senza bozza JSON");
+        before = messages.length;
         state(true);
         tick();
         check(messages.length == before, "runner bloccato");
@@ -161,6 +174,8 @@ class SidebarInboxTest {
             reply({kind:"state", locked:false, canCancel:false, task:uncertain, message:""});
         }
         refreshUnknown();
+        check(!field("receiveTask").disabled && field("autoStartStatus").textContent == "Avvio automatico in attesa di verifica.",
+            "esito ignoto senza lock permette la ricezione");
         check(!field("unlockPanel").hidden && field("start").disabled && field("autoStart").disabled,
             "verifica richiesta anche senza lock");
         field("acknowledge").onclick(null);

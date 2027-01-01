@@ -121,6 +121,8 @@ Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node bui
 
 I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella di installazione attiva.
 
+Per modificare le regole della sidebar, verifica le priorità dei messaggi in `test/SidebarDecisionsTest.hx` senza DOM. `test/SidebarInboxTest.hx` esegue invece `build/sidebar.js` con Firefox e timer simulati. Ricompila con `haxe build.hxml` prima di eseguire entrambi con `node build/test.js`.
+
 ## Distribuzione
 
 La CI carica solo `build/package/` e GitHub lo comprime una volta. Il packager genera separatamente `build/release/ai-lab-windows-0.1.14.zip` e `ai-lab-windows-0.1.14.zip.sha256`. Per verificare lo ZIP della release prima di estrarlo, confronta il primo campo del file SHA-256 con il risultato di `Get-FileHash .\ai-lab-windows-0.1.14.zip -Algorithm SHA256` in PowerShell. Il checksum riguarda esclusivamente lo ZIP della release.

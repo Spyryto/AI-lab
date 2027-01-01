@@ -1,0 +1,93 @@
+{
+  "branch": "experiment/003-run-01",
+  "verifiedBase": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "versions": {
+    "haxe": "4.3.7",
+    "node": "v24.22.3"
+  },
+  "commandsAndExitCodes": [
+    {
+      "cmd": "git rev-parse HEAD && git branch --show-current",
+      "exit": 0
+    },
+    {
+      "cmd": "git fetch --no-tags --no-recurse-submodules origin refs/heads/experiment/003-run-01 && git rev-parse FETCH_HEAD",
+      "exit": 0
+    },
+    {
+      "cmd": "git switch -c experiment/003-run-01 FETCH_HEAD && git rev-parse HEAD && git branch --show-current && git status --short",
+      "exit": 0
+    },
+    {
+      "cmd": "cat AGENTS.md build.hxml && rg --files src | grep -E 'Test|test|AGENTS' && sed -n '330,493p;520,548p;640,673p;780,860p' src/extension/Main.hx",
+      "exit": 1
+    },
+    {
+      "cmd": "rg --files test && sed -n '1,90p;330,493p;520,548p;640,673p;780,860p' src/extension/Main.hx",
+      "exit": 0
+    },
+    {
+      "cmd": "head -80 src/shared/Protocol.hx && sed -n '680,735p' src/extension/Main.hx && head -135 test/SidebarInboxTest.hx && rg -n 'Sidebar|assert' test/TestMain.hx | head && rg -n 'build|test' USAGE.md && head -42 src/extension/ChatLink.hx",
+      "exit": 0
+    },
+    {
+      "cmd": "haxe --version",
+      "exit": 127
+    },
+    {
+      "cmd": "node --version",
+      "exit": 0
+    },
+    {
+      "cmd": "rg -A26 'typedef Response' src/shared/Protocol.hx && sed -n '90,128p' src/extension/Main.hx && sed -n '135,175p' test/SidebarInboxTest.hx",
+      "exit": 0
+    },
+    {
+      "cmd": "find /opt /usr /tmp \"$HOME\" -name haxe -type f 2>/dev/null; curl -ILsS https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz | grep HTTP",
+      "exit": 0
+    },
+    {
+      "cmd": "mkdir /tmp/ailab-haxe437 && curl -fsSL https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz -o /tmp/ailab-haxe437/haxe.tar.gz && tar -xzf /tmp/ailab-haxe437/haxe.tar.gz --strip-components=1 -C /tmp/ailab-haxe437 && export PATH=/tmp/ailab-haxe437:$PATH && haxe --version",
+      "exit": 0
+    },
+    {
+      "cmd": "export PATH=/tmp/ailab-haxe437:$PATH && haxe build.hxml",
+      "exit": 0
+    },
+    {
+      "cmd": "export PATH=/tmp/ailab-haxe437:$PATH && haxe build.hxml",
+      "exit": 0
+    },
+    {
+      "cmd": "node build/test.js",
+      "exit": 0
+    },
+    {
+      "cmd": "git diff --check",
+      "exit": 0
+    },
+    {
+      "cmd": "git status --short && git diff --stat && git rev-parse HEAD && git branch --show-current",
+      "exit": 0
+    },
+    {
+      "cmd": "mkdir -p experiments/003",
+      "exit": 0
+    }
+  ],
+  "additionalReads": [
+    "cat src/extension/Main.hx"
+  ],
+  "notes": [
+    "HEAD iniziale diverso. Fetch mirato e verifica dopo lo switch, prima delle modifiche.",
+    "grep senza corrispondenze in src (1), test trovati in test. Haxe inizialmente assente (127), usato il binario ufficiale in /tmp.",
+    "Prima patch delle evidenze fallita (1), creata la directory mancante."
+  ],
+  "design": [
+    "Main raccoglie lo stato e applica le decisioni. SidebarDecisions ordina i motivi di blocco e distingue polling, ricezione manuale e autorizzazione.",
+    "runnerIdle consente la lettura anche con esito ignoto senza lock. knownIdle usa TaskSafety per gli avvii. Controlli nativi invariati."
+  ],
+  "limits": [
+    "Test offline con fixture, senza Firefox o Codex reali né dati utente. Nessuna distribuzione."
+  ]
+}
