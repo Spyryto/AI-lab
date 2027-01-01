@@ -3,18 +3,22 @@ package runner;
 import haxe.Json;
 import runner.Node.Buffer;
 import runner.Node.Process;
+import runner.Node.Path;
 import shared.Protocol.Request;
 import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
 
 class NativeHost {
     final runner:TaskRunner;
+    final updates:UpdateSession;
     final profiles:ProfileStore;
     var pendingAssignment:Null<Request>;
     var pending = Buffer.alloc(0);
 
     public function new(runner:TaskRunner) {
         this.runner = runner;
+        var origin = Path.dirname(Path.resolve(Process.argv[1]));
+        updates = new UpdateSession(runner.store, origin, send);
         profiles = new ProfileStore(runner.store.root);
     }
 
@@ -23,10 +27,12 @@ class NativeHost {
         Process.stdin.on("data", receive);
         Process.stdin.on("end", function() {
             // Firefox owns the native process. The CLI may still be running when the port closes.
+            updates.close();
             runner.onChange = function(_) {};
             if (runner.snapshot().canCancel) runner.cancel();
         });
         Process.stdout.on("error", function(_:Dynamic) {
+            updates.close();
             runner.onChange = function(_) {};
             if (runner.snapshot().canCancel) runner.cancel();
         });
@@ -53,16 +59,8 @@ class NativeHost {
         try {
             var request:Request = Json.parse(body);
             switch (request.kind) {
-                case RequestKind.CheckUpdate:
-                    var response = runner.snapshot("", "update");
-                    var current = Updater.installed(runner.store);
-                    tooling.Release.latest().then(function(release) {
-                        response.message = Updater.information(current, release);
-                        send(response);
-                    }).catchError(function(_:Dynamic) {
-                        response.message = "Verifica GitHub non disponibile.";
-                        send(response);
-                    });
+                case CheckUpdate, PrepareUpdate, InstallUpdate:
+                    updates.handle(request);
                 case RequestKind.Status: send(runner.snapshot());
                 case RequestKind.Receive:
                     pendingAssignment = null;

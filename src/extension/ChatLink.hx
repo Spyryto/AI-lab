@@ -116,7 +116,7 @@ class ChatLink {
         }
     }
 
-    function suspend():Void {
+    public function suspend():Void {
         stopRetry();
         onSuspend();
         enabled = false;

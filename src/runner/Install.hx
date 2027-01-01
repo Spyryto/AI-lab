@@ -30,10 +30,11 @@ class Install {
     }
 
     public static function applyRelease(payload:tooling.VerifiedPackage, store:TaskStore, current:String,
-            origin:String, ?registerHost:String->Void):String {
+            origin:String, ?registerHost:String->Void, ?expectedTarget:String):String {
         return install(store, registerHost == null ? register : registerHost, function(stage) {
             // Another installer may have changed the path without changing the version.
-            if (Updater.installed(store, origin) != current || !tooling.Release.newer(payload.version, current))
+            if ((expectedTarget != null && Updater.identity(origin) != expectedTarget)
+                || Updater.installed(store, origin) != current || !tooling.Release.newer(payload.version, current))
                 throw "Installazione cambiata o aggiornamento non necessario.";
             payload.extract(stage);
         });
@@ -153,8 +154,11 @@ class Install {
         // Percent signs are expanded by cmd even inside a quoted path.
         var node = StringTools.replace(Process.execPath, "%", "%%");
         var runner = StringTools.replace(script, "%", "%%");
+        // cmd also holds a working directory. Parse the entire block before
+        // Node replaces this launcher, so cmd never reads its replacement.
         Fs.writeFileSync(Path.join(stage, "native-host.cmd"),
-            '@echo off\r\nsetlocal DisableDelayedExpansion\r\n"$node" "$runner" native\r\n');
+            '@echo off\r\nsetlocal DisableDelayedExpansion\r\ncd /d "%USERPROFILE%" || exit /b 1\r\n'
+            + '(\r\n    "$node" "$runner" native\r\n    exit /b\r\n)\r\n');
         Fs.writeFileSync(Path.join(stage, "native-host.json"), Json.stringify({
             name:hostName, description:"AI-lab Task Runner", path:Path.join(target, "native-host.cmd"), type:"stdio",
             allowed_extensions:[extensionId]

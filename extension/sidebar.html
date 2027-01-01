@@ -22,11 +22,13 @@
     </dl>
     <details>
       <summary>Aggiornamenti</summary>
+      <p id="updateVersions"></p>
       <button id="checkUpdate">Controlla su GitHub</button>
       <p id="updateStatus" role="status"></p>
-      <p>Termina i task, chiudi tutte le sidebar AI-lab e avvia
-        <code>%USERPROFILE%\.ai-lab\install\update.bat</code>.
-        Poi scegli Ricarica in about:debugging.</p>
+      <button class="primary" id="prepareUpdate" hidden>Scarica e prepara aggiornamento</button>
+      <button id="retryWindows" hidden>Ricontrolla finestre</button>
+      <button class="primary" id="installUpdate" hidden>Installa e chiudi sidebar</button>
+      <p id="updateHelp">Il download apre una scheda e sospende le automazioni.</p>
     </details>
     <details>
       <summary>Tuning ChatGPT</summary>

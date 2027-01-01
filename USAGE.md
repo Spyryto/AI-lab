@@ -13,9 +13,11 @@ Per passare dalla 0.1.12 alla candidata non pubblicata usa l’artifact CI come 
 
 Per controllare le release pubblicate usa **Connessioni → Aggiornamenti → Controlla su GitHub** oppure `node runner.js update --check` nella cartella di installazione attiva. Il controllo è manuale e legge solo i metadati pubblici. In assenza di release pubbliche accessibili, con limiti API o errori di rete la verifica fallisce e l’installazione resta invariata.
 
-1. Termina i task. Se lo stato è sconosciuto, verifica in Codex che il task sia terminato e conferma con **Sblocca nuovo avvio**. Poi chiudi la sidebar AI-lab in tutte le finestre.
-2. Avvia `update.bat` dalla cartella attiva. Confronta le versioni mostrate. Solo **S** conferma la chiusura delle sidebar e autorizza il download della nuova versione. Il runner non può verificare direttamente la chiusura di tutte le finestre.
-3. Dopo l’installazione scegli **Ricarica** in `about:debugging#/runtime/this-firefox`. L’estensione temporanea non si aggiorna automaticamente.
+1. Termina i task. Se lo stato è sconosciuto, verifica in Codex che il task sia terminato e conferma con **Sblocca nuovo avvio**. Chiudi le altre sidebar AI-lab.
+2. Solo per una versione più recente, **Scarica e prepara aggiornamento** autorizza il download, sospende le automazioni e apre una scheda dedicata. Prima della conferma puoi annullare chiudendo la scheda.
+3. Premi **Installa e chiudi sidebar** entro 10 minuti. Lascia aperti Firefox e la scheda fino all’esito. Solo dopo la conferma di installazione scegli **Ricarica** in `about:debugging#/runtime/this-firefox`, riapri la sidebar e riattiva manualmente le eventuali automazioni.
+
+Se perdi la connessione o chiudi la scheda durante l’installazione, l’esito è incerto. Controlla la versione in `extension\manifest.json` nella cartella attiva. Se manca o resta `install.lock`, conserva le cartelle di backup adiacenti e verifica che non ci siano installer attivi prima del recupero manuale. Se la copia è integra e libera, puoi riprovare con tutte le sidebar chiuse tramite `update.bat` nella cartella attiva (**S** autorizza il download).
 
 Il runner consulta [l’ultima release stabile di Spyryto/AI-lab](https://github.com/Spyryto/AI-lab/releases/latest) tramite l’API GitHub. Accetta tag `vX.Y.Z`, confronta numericamente le tre parti e richiede `ai-lab-windows-X.Y.Z.zip` e il relativo `.zip.sha256`. Verifica SHA-256 prima dell’estrazione. Il checksum protegge dagli errori di integrità, ma chi controlla la release può sostituire entrambi i file. Sono supportati solo ZIP del packager corrente, fino a 16 MiB, con gli stessi percorsi, ordine e formato. Se il formato cambia, usa il pacchetto ufficiale con l’installazione manuale.
 

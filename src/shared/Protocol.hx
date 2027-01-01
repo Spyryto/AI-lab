@@ -78,6 +78,8 @@ typedef TaskState = {
 }
 
 enum abstract RequestKind(String) to String {
+    var PrepareUpdate = "prepare-update";
+    var InstallUpdate = "install-update";
     var CheckUpdate = "check-update";
     var Status = "status";
     var Start = "start";
@@ -91,7 +93,14 @@ enum abstract RequestKind(String) to String {
     var SaveProfiles = "save-profiles";
 }
 
+typedef UpdateOffer = {
+    var current:String;
+    var available:String;
+    var target:String;
+}
+
 typedef Request = {
+    @:optional var offer:UpdateOffer;
     @:optional var taskId:String;
     @:optional var originKey:String;
     var kind:RequestKind;
@@ -101,6 +110,8 @@ typedef Request = {
 }
 
 typedef Response = {
+    @:optional var offer:UpdateOffer;
+    @:optional var phase:String;
     @:optional var alreadyStarted:Bool;
     @:optional var originKey:String;
     var kind:String;

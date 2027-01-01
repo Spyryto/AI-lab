@@ -21,6 +21,8 @@ extern class Fs {
 }
 
 extern class FileStat {
+    var ino:Float;
+    var ctimeMs:Float;
     function isDirectory():Bool;
     function isFile():Bool;
 }

@@ -6,6 +6,9 @@ import runner.Node.Buffer;
 import runner.Node.Fs;
 import runner.Node.Path;
 import runner.TaskStore;
+import runner.UpdateSession;
+import shared.Protocol.RequestKind;
+import shared.Protocol.Response;
 import tooling.Package;
 import tooling.Payload;
 import tooling.Release;
@@ -152,12 +155,13 @@ class UpdaterTest {
         // Exercise the real fetch/stream path with local Node Response fixtures only.
         var global:Dynamic = js.Syntax.code("globalThis");
         var original = global.fetch;
+        var badDigest = false;
         var cdn = "https://release-assets.githubusercontent.com/fixture";
         global.fetch = function(url:String, options:Dynamic) {
             var response:Dynamic = switch url {
                 case "https://api.github.com/repos/Spyryto/AI-lab/releases/latest":
                     js.Syntax.code("new Response({0})", haxe.Json.stringify(metadata()));
-                case _ if (url == base + filename + ".sha256"): js.Syntax.code("new Response({0})", checksum);
+                case _ if (url == base + filename + ".sha256"): js.Syntax.code("new Response({0})", badDigest ? "bad" : checksum);
                 case _ if (url == base + filename): js.Syntax.code("Response.redirect({0}, 302)", cdn);
                 case _ if (url == cdn): js.Syntax.code("new Response({0})", Buffer.from(bytes.toHex(), "hex"));
                 default: throw "URL inatteso " + url;
@@ -166,6 +170,70 @@ class UpdaterTest {
         };
         Release.latest().then(value -> value.fetchPackage()).then(function(downloaded:VerifiedPackage) {
             check(downloaded.version == version, "download simulato con redirect CDN");
+            var sessionStore = new TaskStore(Path.join(root, "browser profile"));
+            var directory = Path.join(root, "custom program");
+            var installed = Install.update(source, sessionStore, _ -> {}, null, directory);
+            Fs.writeFileSync(installed, haxe.Json.stringify(old));
+            var answer:Response->Void = null;
+            var session:UpdateSession = null;
+            function connect() {
+                session = new UpdateSession(sessionStore, directory, response -> answer(response), _ -> {});
+            }
+            function request(kind:RequestKind, ?offer:shared.Protocol.UpdateOffer):Promise<Response> {
+                return new Promise(function(resolve, _) {
+                    answer = resolve;
+                    session.handle({kind:kind, offer:offer});
+                });
+            }
+            connect();
+            var proposal:shared.Protocol.UpdateOffer = null;
+            return request(CheckUpdate).then(function(response) {
+                proposal = response.offer;
+                check(response.phase == "available" && proposal.available == version, "proposta stabile simulata");
+                connect();
+                badDigest = true;
+                return request(PrepareUpdate, proposal);
+            }).then(function(response) {
+                check(response.phase == "error" && response.message.indexOf("SHA-256") >= 0, "checksum blocca la scheda");
+                badDigest = false;
+                return request(PrepareUpdate, proposal);
+            }).then(function(response) {
+                check(response.phase == "ready" && Payload.version(directory) == old.version, "preparazione senza installazione");
+                session.close();
+                connect();
+                return request(InstallUpdate);
+            }).then(function(response) {
+                check(response.phase == "error", "porta chiusa invalida il pacchetto");
+                return request(PrepareUpdate, proposal);
+            }).then(function(response) {
+                check(response.phase == "ready", "nuova preparazione");
+                sessionStore.acquire("other-task");
+                return request(InstallUpdate);
+            }).then(function(response) {
+                check(response.phase == "error" && sessionStore.locked(), "task concorrente preservato");
+                sessionStore.release("other-task");
+                return request(PrepareUpdate, proposal);
+            }).then(function(response) {
+                check(response.phase == "ready", "pacchetto pronto per destinazione originale");
+                Fs.writeFileSync(InstallPath.settings(sessionStore), haxe.Json.stringify(standard));
+                return request(InstallUpdate);
+            }).then(function(response) {
+                check(response.phase == "error" && Payload.version(directory) == old.version, "cambio destinazione blocca la conferma");
+                Fs.writeFileSync(InstallPath.settings(sessionStore), haxe.Json.stringify(directory));
+                return request(PrepareUpdate, proposal);
+            }).then(function(response) {
+                check(response.phase == "ready", "preparazione nella cartella personalizzata");
+                return request(InstallUpdate);
+            }).then(function(response) {
+                check(response.phase == "installed" && Payload.version(directory) == version, "esito dopo installazione reale in fixture");
+                return request(InstallUpdate);
+            }).then(function(response) {
+                check(response.phase == "error", "conferma già consumata");
+                return request(CheckUpdate);
+            }).then(function(response) {
+                check(response.phase == "current", "nessun upgrade alla stessa versione");
+            });
+        }).then(function(_) {
             global.fetch = (_, _) -> Promise.resolve(js.Syntax.code("new Response(null, {status: 403})"));
             return Release.latest();
         }).then(function(_) {

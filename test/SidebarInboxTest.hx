@@ -31,6 +31,7 @@ class SidebarInboxTest {
         }
         var consent = false;
         var window = {
+            location:{hash:""},
             confirm:function(message:String) {
                 if (message.indexOf("Scartare") >= 0) return consent;
                 if (message.indexOf("non è più attivo") >= 0) return true;
@@ -114,6 +115,18 @@ class SidebarInboxTest {
         }
         state(false);
         reply({kind:"profiles", message:""});
+        field("checkUpdate").onclick(null);
+        check(messages[messages.length - 1].kind == CheckUpdate && field("prepareUpdate").hidden,
+            "controllo senza download");
+        reply({kind:"update", phase:"current", message:"nessuna"});
+        check(field("prepareUpdate").hidden, "nessun download a versione invariata");
+        var count = messages.length;
+        reply({kind:"update", phase:"available", offer:{current:"0.1.13", available:"0.1.14"}});
+        check(!field("prepareUpdate").hidden && messages.length == count, "download richiede autorizzazione");
+        state(true);
+        field("prepareUpdate").onclick(null);
+        check(field("updateStatus").textContent.indexOf("termina") >= 0, "task attivo blocca la preparazione");
+        state(false);
         field("profile").value = "local";
         field("profile").onchange(null);
         field("directory").value = "repo";

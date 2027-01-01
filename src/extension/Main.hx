@@ -21,6 +21,8 @@ import shared.Protocol.TaskStatus;
 import shared.Protocol.TaskSafety;
 
 class Main {
+    static var offer:Null<shared.Protocol.UpdateOffer>;
+    static var updating = false;
     static var port:Null<NativePort>;
     static var connected = false;
     static var current:Null<Response>;
@@ -55,13 +57,23 @@ class Main {
 
     static function main():Void {
         Browser.document.addEventListener("DOMContentLoaded", function(_) {
+            if (Browser.window.location.hash.indexOf("#update-") == 0) {
+                new UpdateTab(Browser.window.location.hash.substr(1));
+                return;
+            }
             button("connect").onclick = function(_) connect();
             button("start").onclick = function(_) start();
             button("refresh").onclick = function(_) send({kind:RequestKind.Status});
             button("checkUpdate").onclick = function(_) {
-                text("updateStatus", port == null ? "Connetti il runner." : "Verifica in corso…");
+                offer = null;
+                button("prepareUpdate").hidden = true;
+                text("updateVersions", "");
+                button("checkUpdate").disabled = port != null;
+                feedback("updateStatus", port == null ? "Connetti il runner." : "Verifica in corso…",
+                    port == null ? "warn" : "active");
                 send({kind:RequestKind.CheckUpdate});
             };
+            button("prepareUpdate").onclick = function(_) prepareUpdate();
             button("verify").onclick = function(_) diagnose();
             button("chatTune").onclick = function(_) checkPage(true);
             button("saveProfile").onclick = function(_) saveProfile();
@@ -516,7 +528,32 @@ class Main {
         }
     }
 
+    static function prepareUpdate():Void {
+        if (updating || offer == null) return;
+        if (!connected || startPending || !knownIdle(current) || chat.pending || chat.busy) {
+            feedback("updateStatus", "Verifica il runner, termina i task e gestisci le notifiche pendenti.", "warn");
+            return;
+        }
+        // Keep this sidebar idle until its own update tab disconnects or closes it.
+        updating = true;
+        resetInbox();
+        chat.suspend();
+        Browser.document.body.setAttribute("inert", "");
+        feedback("updateStatus", "Continua nella scheda di aggiornamento. Chiudila per annullare prima di installare.", "active");
+        UpdateTab.open(offer, function(message) {
+            updating = false;
+            Browser.document.body.removeAttribute("inert");
+            offer = null;
+            button("prepareUpdate").hidden = true;
+            feedback("updateStatus", message, "warn");
+        });
+    }
+
     static function disconnected(previous:NativePort):Void {
+        offer = null;
+        button("checkUpdate").disabled = false;
+        button("prepareUpdate").hidden = true;
+        feedback("updateStatus", "Runner disconnesso. Riconnetti e ripeti il controllo.", "error");
         setAutoReceive(false);
         port = null;
         connected = false;
@@ -607,7 +644,7 @@ class Main {
     }
 
     static function start(automatic:Bool = false):Void {
-        if (chat.pending) return;
+        if (updating || chat.pending) return;
         previousTaskId = current == null || current.task == null ? null : current.task.id;
         startPending = true;
         text("error", "");
@@ -632,7 +669,15 @@ class Main {
     static function render(response:Response):Void {
         connected = true;
         if (response.kind == "update") {
-            text("updateStatus", response.message);
+            button("checkUpdate").disabled = false;
+            offer = response.phase == "available" ? response.offer : null;
+            button("prepareUpdate").hidden = offer == null;
+            if (response.offer != null && response.phase != "error")
+                text("updateVersions", 'Installata ${response.offer.current} · Ultima stabile ${response.offer.available}');
+            feedback("updateStatus", offer != null ? "Aggiornamento disponibile." :
+                response.phase == "current" ? "Nessun aggiornamento disponibile." : response.message,
+                offer != null ? "active" :
+                response.phase == "current" ? "ok" : "error");
             return;
         }
         if (response.kind == "profiles") {

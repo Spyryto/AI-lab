@@ -51,6 +51,7 @@ class TestMain {
         testBranches();
         ChatComposerTest.run(check);
         SidebarInboxTest.run(check);
+        UpdateTabTest.run(check);
         runSuccess();
     }
 

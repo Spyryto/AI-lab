@@ -57,6 +57,17 @@ class DistributionTest {
         var script = Path.join(target, "runner.js");
         check(registered == Path.join(target, "native-host.json") && host.path == Path.join(target, "native-host.cmd")
             && Fs.readFileSync(host.path, "utf8").indexOf(script) >= 0, "host e launcher stabili");
+        if (runner.Node.Process.platform == "win32") {
+            // Simulate Firefox launching the batch with the install directory as cwd.
+            // This stand-in for the bundled host must be able to move its own tree.
+            Fs.writeFileSync(script, "const fs = require('node:fs');\n"
+                + "fs.renameSync(__dirname, __dirname + '-moved');\n"
+                + "fs.renameSync(__dirname + '-moved', __dirname);\n"
+                + "process.stdout.write('moved');\n");
+            var launched = runner.Node.Subprocess.spawnSync("cmd.exe", ["/d", "/c", "native-host.cmd"],
+                {cwd:target, shell:false, windowsHide:true, encoding:"utf8", timeout:10000});
+            check(launched.status == 0 && launched.stdout == "moved", "launcher durante sostituzione Windows");
+        }
         Fs.writeFileSync(script, "old");
         Fs.writeFileSync(store.installLock(), "other");
         check(fails(update) && Fs.readFileSync(store.installLock(), "utf8") == "other", "secondo installer respinto");

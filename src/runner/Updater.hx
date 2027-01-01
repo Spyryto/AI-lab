@@ -7,6 +7,15 @@ import tooling.Payload;
 import tooling.Release;
 
 class Updater {
+    // Bind the browser confirmation to this copy, including same-version reinstalls.
+    public static function identity(origin:String):String {
+        var file = Path.join(origin, "extension", "manifest.json");
+        var stat = runner.Node.Fs.statSync(file);
+        return haxe.crypto.Sha256.encode(haxe.Json.stringify({
+            path:runner.Node.Fs.realpathSync(origin), inode:stat.ino, changed:stat.ctimeMs
+        }));
+    }
+
     public static function installed(store:TaskStore, ?origin:String):String {
         var target = InstallPath.selected(store);
         if (origin != null && Path.relative(origin, target) != "")
