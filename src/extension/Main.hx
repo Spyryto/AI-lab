@@ -18,7 +18,7 @@ import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
 import shared.Protocol.TaskConfig;
 import shared.Protocol.TaskStatus;
-import shared.Protocol.TaskSafety;
+import extension.SidebarDecisions.knownIdle;
 
 class Main {
     static var offer:Null<shared.Protocol.UpdateOffer>;
@@ -369,11 +369,6 @@ class Main {
         chat.setAutoStart(false);
     }
 
-    static function knownIdle(response:Response):Bool {
-        return response != null && response.locked == false && response.canCancel == false &&
-            (response.task == null || TaskSafety.inactive(response.task));
-    }
-
     static function changeAutoStart():Void {
         if (!input("autoStart").checked || input("autoStart").disabled ||
             !Browser.window.confirm("Mi fido dell’inbox origin/runner-inbox in " + input("directory").value +
@@ -388,7 +383,8 @@ class Main {
 
     static function requestAssignment(automatic:Bool = false):Void {
         var config = readConfig();
-        if ((automatic && chat.pending) || !canReceive(config) || (!automatic && hasJsonDraft())) return;
+        var decisions = sidebarDecisions(config);
+        if (automatic ? !decisions.canPoll : !decisions.canReceive) return;
         automaticRequest = automatic;
         discardReply = false;
         inboxTimedOut = false;
@@ -480,13 +476,20 @@ class Main {
     static function hasJsonDraft():Bool return StringTools.trim(area("taskJson").value) != "";
 
     static function runnerIdle():Bool {
-        return connected && current != null && !current.locked && !current.canCancel && !startPending &&
-            (current.task == null || current.task.status != TaskStatus.Running);
+        return SidebarDecisions.runnerAvailable(connected, current, startPending);
     }
 
-    static function canReceive(config:TaskConfig):Bool {
-        return runnerIdle() && pendingConfig == null && !branchesLoading && !diagnosing &&
-            profilesReady && !diskProfilesLoading && config.fake != true && StringTools.trim(config.directory) != "";
+    static function sidebarDecisions(config:TaskConfig):SidebarDecisions {
+        return new SidebarDecisions({
+            current:current, connected:connected, startPending:startPending,
+            profilesReady:profilesReady, diskProfilesLoading:diskProfilesLoading,
+            receiving:pendingConfig != null, inboxTimedOut:inboxTimedOut,
+            branchesLoading:branchesLoading, diagnosing:diagnosing,
+            chatBusy:chat.busy, chatPending:chat.pending,
+            fake:config.fake == true, directory:config.directory, prompt:config.prompt,
+            jsonDraft:hasJsonDraft(), draft:draft, polling:inboxTimer != null,
+            autoStart:autoStart, hasArmedOrigin:armedOrigin != null
+        });
     }
 
     static function importTask():Void {
@@ -783,62 +786,25 @@ class Main {
 
     static function controls():Void {
         var running = current != null && current.canCancel;
-        var unknown = current != null && !running && current.task != null &&
-            current.task.status == TaskStatus.Unknown && !knownIdle(current);
         var config = readConfig();
-        var reason = !connected ? "Connetti il runner locale." :
-            startPending ? "Avvio in corso…" :
-            !profilesReady || diskProfilesLoading ? "Caricamento profili…" :
-            pendingConfig != null ? "Ricezione incarico…" :
-            branchesLoading ? "Lettura rami…" :
-            chat.busy ? "Invio a ChatGPT in corso…" :
-            chat.pending ? "Invia o archivia la notifica prima di avviare." :
-            diagnosing ? "Diagnostica in corso…" :
-            unknown ? "Verifica il task precedente e sblocca il nuovo avvio." :
-            !knownIdle(current) ? "Task attivo o stato non verificabile." :
-            config.fake != true && StringTools.trim(config.directory) == "" ? "Indica una directory di lavoro." :
-            StringTools.trim(area("taskJson").value) != "" ? "Importa l'incarico JSON o svuota il campo JSON." :
-            StringTools.trim(config.prompt) == "" ? "Scrivi un incarico." : "";
+        var decisions = sidebarDecisions(config);
         element("branchPanel").hidden = config.fake == true || !config.cloud;
         button("refreshBranches").disabled = !connected || pendingConfig != null || branchesLoading || running || diagnosing || startPending ||
             StringTools.trim(config.directory) == "";
-        button("receiveTask").disabled = !canReceive(config) || hasJsonDraft();
-        input("autoReceive").disabled = !connected || !profilesReady || diskProfilesLoading ||
-            config.fake == true || StringTools.trim(config.directory) == "";
-        input("autoStart").disabled = !autoStart && (inboxTimer == null || !canReceive(config) ||
-            !knownIdle(current) || chat.pending || draft || hasJsonDraft());
+        button("receiveTask").disabled = !decisions.canReceive;
+        input("autoReceive").disabled = !decisions.canTogglePolling;
+        input("autoStart").disabled = !decisions.canToggleAutoStart;
         select().disabled = !profilesReady || diskProfilesLoading;
         button("saveProfile").disabled = !profilesReady || diskProfilesLoading;
         button("deleteProfile").disabled = !profilesReady || diskProfilesLoading;
-        button("start").disabled = reason != "";
-        var active = startPending || pendingConfig != null || branchesLoading || diagnosing || diskProfilesLoading || chat.busy;
-        feedback("startReason", reason, !connected ? "idle" : active ? "active" : "warn");
-        automationFeedback(config);
+        button("start").disabled = decisions.startReason != "";
+        feedback("startReason", decisions.startReason, decisions.startLevel);
+        feedback("autoStartStatus", decisions.automation.message, decisions.automation.level);
         button("connect").hidden = connected;
         button("verify").disabled = diagnosing || running || startPending || pendingConfig != null;
         button("refresh").disabled = !connected || diagnosing || startPending;
         button("cancel").hidden = !connected || !running;
-        element("unlockPanel").hidden = !connected || !unknown;
-    }
-
-    static function automationFeedback(config:TaskConfig):Void {
-        var id = "autoStartStatus";
-        if (!connected) feedback(id, "Ricezione disconnessa.", "idle");
-        else if (config.fake == true) feedback(id, "Ricezione disponibile solo con Codex reale.", "idle");
-        else if (!profilesReady || diskProfilesLoading) feedback(id, "Ricezione in attesa dei profili.", "warn");
-        else if (StringTools.trim(config.directory) == "") feedback(id, "Ricezione in attesa della directory.", "warn");
-        else if (pendingConfig != null) {
-            if (inboxTimedOut) feedback(id, "Ricezione in ritardo.", "warn");
-            else feedback(id, autoStart && armedOrigin == null ? "Verifica dell’incarico iniziale…" : "Lettura inbox…", "active");
-        } else if (!runnerIdle()) feedback(id, "Ricezione in attesa del runner.", "warn");
-        else if (branchesLoading || diagnosing) feedback(id, "Ricezione in attesa delle verifiche.", "warn");
-        else if (hasJsonDraft()) feedback(id, "Ricezione manuale bloccata dal JSON.", "warn");
-        else if (inboxTimer == null) feedback(id, "Attiva la ricezione per l’avvio automatico.", "idle");
-        else if (chat.pending) feedback(id, "Ricezione automatica in pausa per la notifica.", "warn");
-        else if (!knownIdle(current)) feedback(id, "Avvio automatico in attesa di verifica.", "warn");
-        else if (draft) feedback(id, "Avvio automatico bloccato dai campi modificati.", "warn");
-        else if (!autoStart) feedback(id, "Ricezione automatica attiva.", "active");
-        else feedback(id, "Avvio automatico attivo per i nuovi ID.", "active");
+        element("unlockPanel").hidden = !connected || !decisions.needsUnlock;
     }
 
     static function feedback(id:String, message:String, level:String):Void {

@@ -1,0 +1,100 @@
+{
+  "branch": "experiment/003-run-02",
+  "base": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "initialHead": "bd30f8c35d4cd631ca5e26f3f3fc7e3b690eec10",
+  "versions": {
+    "haxe": "4.3.7",
+    "node": "v24.22.3"
+  },
+  "commands": [
+    {
+      "command": "git rev-parse HEAD && git branch --show-current && git status --short",
+      "exitCode": 0
+    },
+    {
+      "command": "git fetch --no-tags origin refs/heads/experiment/003-run-02",
+      "exitCode": 0
+    },
+    {
+      "command": "git rev-parse FETCH_HEAD && git branch --list experiment/003-run-02",
+      "exitCode": 0
+    },
+    {
+      "command": "git switch -c experiment/003-run-02 FETCH_HEAD && git rev-parse HEAD && git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "cat AGENTS.md build.hxml && rg --files -g '*Sidebar*' -g 'AGENTS.md' -g 'USAGE.md' -g '!experiments/**'",
+      "exitCode": 0
+    },
+    {
+      "command": "rg -n 'function |disabled|\\.title =' src/extension/Main.hx && head -80 test/SidebarInboxTest.hx && rg -n 'Sidebar|assert' test/TestMain.hx | head -20 && rg -n '^#' USAGE.md",
+      "exitCode": 0
+    },
+    {
+      "command": "sed -n '1,57p;352,491p;646,659p;784,844p' src/extension/Main.hx && sed -n '118,124p' USAGE.md && rg -n 'canReceive|runnerIdle|hasJsonDraft|autoStart|start\\(' src/extension/Main.hx",
+      "exitCode": 0
+    },
+    {
+      "command": "rg -n 'knownIdle|TaskSafety|TaskStatus' src/extension/Main.hx && cat src/shared/Protocol.hx | head -175 && sed -n '100,175p' test/SidebarInboxTest.hx",
+      "exitCode": 0
+    },
+    {
+      "command": "haxe --version",
+      "exitCode": 127
+    },
+    {
+      "command": "node --version",
+      "exitCode": 0
+    },
+    {
+      "command": "which haxe; ls /opt; apt-cache policy haxe; curl -ILsS https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz | head -5; sed -n '325,340p;844,850p' src/extension/Main.hx",
+      "exitCode": 0
+    },
+    {
+      "command": "mkdir /tmp/ai-lab-haxe437 && curl -fsSL https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz -o /tmp/ai-lab-haxe437/release.tar.gz && tar -xzf /tmp/ai-lab-haxe437/release.tar.gz --strip-components=1 -C /tmp/ai-lab-haxe437",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe --version",
+      "exitCode": 0
+    },
+    {
+      "command": "cat src/extension/Main.hx",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe build.hxml",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe build.hxml",
+      "exitCode": 0
+    },
+    {
+      "command": "node build/test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    },
+    {
+      "command": "git status --short && git diff --stat && git rev-parse HEAD && git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "mkdir -p experiments/003",
+      "exitCode": 0
+    }
+  ],
+  "decisions": [
+    "Main raccoglie SidebarState e applica i risultati al DOM. SidebarDecisions calcola messaggi e disponibilità in ordine di priorità.",
+    "La ricezione richiede un runner disponibile. L’avvio richiede inattività verificata tramite TaskSafety. Il polling si ferma per la notifica, la ricezione manuale per il JSON.",
+    "Consenso, gestione delle risposte e verifiche native restano nei componenti esistenti."
+  ],
+  "limits": [
+    "Exit code per comando shell complessivo. Haxe inizialmente assente, poi eseguito da /tmp. Node 24 anziché 22.",
+    "Suite offline con Firefox simulato, dati di prova e FakeCodex. Nessuna prova con browser o Codex reali."
+  ]
+}

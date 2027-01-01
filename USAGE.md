@@ -117,6 +117,8 @@ Dopo un'interruzione, solo dopo aver verificato che il task non sia più attivo:
 
 ## Sviluppo
 
+`src/extension/SidebarDecisions.hx` calcola disponibilità e messaggi dai dati raccolti da `Main.sidebarDecisions`. Per modificare una regola, verifica le priorità in `test/SidebarDecisionsTest.hx` e il comportamento dei controlli nella simulazione Firefox di `test/SidebarInboxTest.hx`. Ricompila prima dei test perché la simulazione carica il JavaScript della sidebar.
+
 Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node build/test.js`, `node build/package.js`. Nessun account Codex richiesto per i test.
 
 I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella di installazione attiva.

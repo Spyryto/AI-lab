@@ -141,6 +141,8 @@ class SidebarInboxTest {
         tick();
         tick();
         timeout();
+        check(field("receiveTask").disabled && field("autoStartStatus").textContent == "Ricezione in ritardo.",
+            "timeout visibile senza riabilitare Ricevi");
         tick();
         check(messages.length == before + 1, "nessuna sovrapposizione anche dopo timeout");
         receive("late");
@@ -161,6 +163,8 @@ class SidebarInboxTest {
             reply({kind:"state", locked:false, canCancel:false, task:uncertain, message:""});
         }
         refreshUnknown();
+        check(!field("receiveTask").disabled && field("autoStartStatus").textContent ==
+            "Avvio automatico in attesa di verifica.", "esito ignoto senza lock consente la ricezione");
         check(!field("unlockPanel").hidden && field("start").disabled && field("autoStart").disabled,
             "verifica richiesta anche senza lock");
         field("acknowledge").onclick(null);
