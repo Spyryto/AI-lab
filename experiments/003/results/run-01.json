@@ -1,0 +1,81 @@
+{
+  "run": "01",
+  "assignmentId": "lab-033-exp003-run-01",
+  "branch": "experiment/003-run-01",
+  "base": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "commit": "ab023996bcd60cf7bbcf45135f0116ec8df03c29",
+  "taskId": "42c320fd-1272-4e79-b1ce-fe4a99d2fdbd",
+  "threadId": "6b380c14-e1c8-83ed-bc12-0e3568c3c045",
+  "durationSeconds": 278,
+  "runnerStatus": "completed",
+  "commitVerified": true,
+  "commitMessage": "Separa dal DOM le decisioni della sidebar e verifica le priorità offline",
+  "changes": [
+    {
+      "path": "USAGE.md",
+      "additions": 2,
+      "deletions": 0
+    },
+    {
+      "path": "experiments/003/run-evidence.json",
+      "additions": 93,
+      "deletions": 0
+    },
+    {
+      "path": "src/extension/Main.hx",
+      "additions": 42,
+      "deletions": 66
+    },
+    {
+      "path": "src/extension/SidebarDecisions.hx",
+      "additions": 133,
+      "deletions": 0
+    },
+    {
+      "path": "test/SidebarDecisionsTest.hx",
+      "additions": 101,
+      "deletions": 0
+    },
+    {
+      "path": "test/SidebarInboxTest.hx",
+      "additions": 15,
+      "deletions": 0
+    },
+    {
+      "path": "test/TestMain.hx",
+      "additions": 1,
+      "deletions": 0
+    }
+  ],
+  "evidence": {
+    "path": "experiments/003/run-evidence.json",
+    "blob": "af7af353bda3d034bc7a3cfa48465836b5e0bbf0",
+    "versions": {
+      "haxe": "4.3.7",
+      "node": "v24.22.3"
+    },
+    "testReported": [
+      {
+        "cmd": "export PATH=/tmp/ailab-haxe437:$PATH && haxe build.hxml",
+        "exit": 0
+      },
+      {
+        "cmd": "export PATH=/tmp/ailab-haxe437:$PATH && haxe build.hxml",
+        "exit": 0
+      },
+      {
+        "cmd": "node build/test.js",
+        "exit": 0
+      },
+      {
+        "cmd": "git diff --check",
+        "exit": 0
+      }
+    ],
+    "evidenceStatus": "self-reported, independent verification pending"
+  },
+  "model": null,
+  "effort": null,
+  "tokenUsage": null,
+  "evaluation": "pending comparison"
+}
