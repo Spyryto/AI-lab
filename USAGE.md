@@ -84,7 +84,11 @@ Se i controlli non vengono riconosciuti, apri **Tuning ChatGPT → Rileva contro
 
 Cambiare tab o finestra non sposta il collegamento. Se la chat viene chiusa o cambia URL, il runner non invia altrove. Per trasferirlo, aggiorna l'elenco, seleziona la nuova chat e collegala; l'invio automatico torna disattivato. **Nuova chat** apre una tab: avvia la conversazione e collegala esplicitamente. Non viene rilevato automaticamente il limite di lunghezza della chat.
 
-**Sospendi automazione** non interrompe Codex; **Interrompi Codex** arresta il processo locale (Cloud potrebbe continuare). Un invio già effettuato non può essere ritirato. Le notifiche sono solo per task avviati dalla sidebar corrente e conclusi con stato certo; non includono il prompt, il risultato o il contenuto della conversazione. Se il campo contiene una bozza, la chat sta generando o lo stato dei controlli non è riconosciuto, l'invio è bloccato. Se il pulsante d'invio non è riconosciuto o l'inserimento non riesce, la sidebar mostra la causa. Controlla la bozza prima di inviare manualmente o riprovare. Il click non garantisce la consegna. L'autorizzazione automatica non sopravvive alla chiusura della sidebar.
+**Sospendi automazione** non interrompe Codex; **Interrompi Codex** arresta il processo locale (Cloud potrebbe continuare). Un invio già effettuato non può essere ritirato. Le notifiche sono solo per task avviati dalla sidebar corrente e conclusi con stato certo; non includono il prompt, il risultato o il contenuto della conversazione. L'autorizzazione e le notifiche pendenti restano valide solo finché la sidebar è aperta.
+
+Se ChatGPT sta elaborando o trova una bozza prima dell'inserimento, la notifica automatica riprova ogni 15 secondi nella stessa conversazione. I controlli sconosciuti richiedono un intervento manuale. Dopo un inserimento o un click incerto, controlla la chat e l'eventuale bozza. La sidebar impedisce il reinvio. Il click con campo svuotato indica solo una richiesta di invio, senza garanzia di consegna.
+
+Finché una notifica è pendente, la ricezione automatica e i nuovi avvii attendono. Puoi ricevere manualmente senza perdere la notifica. Per rinunciare all'invio o chiudere un caso incerto, scegli **Archivia senza inviare** e conferma. La ricezione automatica riprende al controllo successivo se ancora attiva.
 
 ## Stato e log
 

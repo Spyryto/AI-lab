@@ -15,6 +15,11 @@ class ChatLink {
     var choices:Array<ChatTarget> = [];
     var enabled = false;
     var sending = false;
+    var retryTimer:Null<Int>;
+    var diagnostic:Null<String>;
+    var level = "idle";
+    public var pending(get, never):Bool;
+    function get_pending():Bool return notice.pending != null;
     var attempt = "";
     var cancelled = false;
     public var onChange:Void->Void = function() {};
@@ -36,21 +41,27 @@ class ChatLink {
         button("chatNew").onclick = function(_) {
             suspend();
             FirefoxTabs.create({url:"https://chatgpt.com/"}).then(function(_) {
-                detail = "Avvia la nuova chat, aggiorna l'elenco e collegala.";
-                render();
+                show("Avvia la nuova chat, aggiorna l'elenco e collegala.", "idle");
                 return null;
             }, function(_) {
-                detail = "Impossibile aprire una nuova chat.";
-                render();
+                show("Impossibile aprire una nuova chat.", "error");
                 return null;
             });
         };
         button("chatSuspend").onclick = function(_) suspend();
         button("chatSend").onclick = function(_) deliver();
+        button("chatDismiss").onclick = function(_) {
+            if (!pending || sending || !Browser.window.confirm("Scartare la notifica pendente senza altri invii?")) return;
+            stopRetry();
+            notice.consume();
+            diagnostic = null;
+            show("Notifica archiviata senza altri invii.", "idle");
+        };
         checkbox().onchange = function(_) {
             enabled = checkbox().checked && target != null;
-            detail = enabled ? "Notifica automatica attiva." : "Notifica automatica sospesa.";
-            render();
+            stopRetry();
+            if (enabled && pending) deliver();
+            else show(enabled ? "Notifica automatica attiva." : "Notifica automatica sospesa.", "idle");
         };
         select().onchange = function(_) render();
         refresh();
@@ -76,8 +87,7 @@ class ChatLink {
             render();
             return null;
         }, function(_) {
-            detail = "Impossibile elencare le chat aperte.";
-            render();
+            show("Impossibile elencare le chat aperte.", "error");
             return null;
         });
     }
@@ -85,30 +95,29 @@ class ChatLink {
     function bind():Void {
         var index = Std.parseInt(select().value);
         if (index == null || choices[index] == null || sending) return;
+        stopRetry();
         target = choices[index];
         // Transferring a task never silently authorizes sending to a different chat.
         enabled = false;
-        detail = "Conversazione collegata. Puoi attivare la notifica automatica.";
-        render();
+        show("Conversazione collegata. Invio automatico disattivato.", "ok");
     }
 
     public function track(id:String):Void {
         notice.track(id);
-        if (target != null) detail = "Task seguito nella conversazione collegata.";
-        render();
+        if (target != null) show("Task in corso.", "active");
     }
 
     public function observe(task:TaskState):Void {
         var previous = notice.pending;
         notice.observe(task);
         if (previous == null && notice.pending != null) {
-            detail = "Notifica di fine task disponibile.";
-            render();
             if (enabled) deliver();
+            else show(target == null ? "Collega una conversazione per inviare." : "Invio manuale disponibile.", "warn");
         }
     }
 
     function suspend():Void {
+        stopRetry();
         onSuspend();
         enabled = false;
         cancelled = true;
@@ -117,79 +126,98 @@ class ChatLink {
                 return null;
             });
         }
-        detail = sending ? "Sospensione richiesta; un invio già effettuato non è revocabile." : "Notifica automatica sospesa.";
-        render();
+        show(sending ? "Sospensione richiesta. Un invio già effettuato non è revocabile." : "Automazione sospesa.", "idle");
     }
 
     public function deliver():Void {
         var destination = target;
         var message = notice.pending;
-        if (destination == null || message == null || sending) return;
+        if (destination == null || message == null || sending || diagnostic != null) return;
+        stopRetry();
         sending = true;
         sendingTarget = destination;
         cancelled = false;
         attempt = Date.now().getTime() + "-" + Math.random();
         var currentAttempt = attempt;
-        detail = "Verifica conversazione e invio…";
-        render();
+        show("Verifica conversazione e invio…", "active");
         FirefoxTabs.get(destination.tabId).then(function(tab) {
             if (cancelled) {
-                failed("Invio sospeso.", false);
+                complete("suspended", "Invio sospeso.");
                 return null;
             }
             if (!destination.matches(tab.id, tab.url)) {
-                failed("Conversazione cambiata: collega nuovamente la chat.", false);
+                complete("changed", "Conversazione cambiata.");
                 return null;
             }
             FirefoxTabs.sendMessage(destination.tabId, {
                 kind:"ai-lab-notice", url:destination.url, text:message, attempt:currentAttempt
             }).then(function(response) {
-                sending = false;
-                sendingTarget = null;
-                if (response == null) {
-                    failed("Esito dell'invio non verificabile. Nessun nuovo tentativo automatico.", true);
-                    return null;
-                }
-                if (response.status == "clicked") {
-                    notice.consume();
-                    detail = "Invio richiesto a ChatGPT.";
-                } else if (response.status == "draft") {
-                    enabled = false;
-                    detail = "Invio non effettuato: " + Std.string(response.reason) +
-                        " Controlla la chat; se esiste una bozza, inviala manualmente. Altrimenti riprova.";
-                } else {
-                    enabled = false;
-                    detail = "Notifica non inviata: " + Std.string(response.reason);
-                }
-                render();
+                if (response == null) complete("uncertain", "Risposta assente.");
+                else complete(response.status, response.reason);
                 return null;
             }, function(_) {
-                failed("Esito non verificabile. Controlla la chat prima di riprovare.", true);
+                complete("uncertain", "Risposta non ricevuta.");
                 return null;
             });
             return null;
         }, function(_) {
-            failed("Tab non disponibile. Collega un'altra conversazione.", false);
+            complete("changed", "Tab non disponibile.");
             return null;
         });
     }
 
-    function failed(message:String, uncertain:Bool):Void {
+    function complete(status:String, reason:String):Void {
+        var destination = sendingTarget;
         sending = false;
         sendingTarget = null;
-        enabled = false;
-        if (uncertain) notice.consume();
+        switch (status) {
+            case "clicked":
+                notice.consume();
+                show("Invio richiesto a ChatGPT. Consegna non verificata.", "active");
+            case "busy", "userDraft":
+                if (enabled && !cancelled) {
+                    retryTimer = Browser.window.setTimeout(function() {
+                        retryTimer = null;
+                        if (enabled && target == destination && !cancelled) deliver();
+                    }, 15000);
+                    show(reason + " Nuovo tentativo tra 15 s.", "warn");
+                } else show(reason + " Invio automatico disattivato.", "warn");
+            case "changed":
+                enabled = false;
+                target = null;
+                show(reason + " Ricollega la chat.", "warn");
+            case "suspended", "blocked":
+                show(reason + " Riprova manualmente.", "warn");
+            default:
+                // Keep the slot occupied even across suspension, refresh or rebinding.
+                diagnostic = (reason == null ? "Esito incerto." : reason) +
+                    " Controlla la chat e l’eventuale bozza, poi archivia. Nessun reinvio.";
+                render();
+        }
+    }
+
+    function stopRetry():Void {
+        if (retryTimer != null) Browser.window.clearTimeout(retryTimer);
+        retryTimer = null;
+    }
+
+    function show(message:String, state:String):Void {
         detail = message;
+        level = state;
         render();
     }
 
     function render():Void {
         Browser.document.getElementById("chatTarget").textContent = target == null ? "Nessuna" : target.title + " (tab " + target.tabId + ")";
-        Browser.document.getElementById("chatStatus").textContent = detail;
+        var status = Browser.document.getElementById("chatStatus");
+        var message = diagnostic != null ? diagnostic : pending && !sending ? "Notifica in attesa. " + detail : detail;
+        if (status.textContent != message) status.textContent = message;
+        status.setAttribute("data-level", diagnostic != null ? "error" : pending && !sending ? "warn" : level);
+        button("chatDismiss").hidden = !pending || sending;
         checkbox().checked = enabled;
-        checkbox().disabled = target == null || sending;
+        checkbox().disabled = target == null || sending || diagnostic != null;
         button("chatBind").disabled = choices.length == 0 || sending;
-        button("chatSend").disabled = target == null || notice.pending == null || sending;
+        button("chatSend").disabled = target == null || !pending || sending || diagnostic != null;
         button("chatSuspend").disabled = !enabled && !sending && !autoStart;
         button("chatNew").disabled = sending;
         onChange();

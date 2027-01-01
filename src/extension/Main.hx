@@ -344,7 +344,7 @@ class Main {
         input("autoReceive").checked = enabled;
         if (automaticRequest) discardReply = true;
         if (enabled) inboxTimer = Browser.window.setInterval(function() {
-            if (inboxTimer != null && !chat.busy) requestAssignment(true);
+            if (inboxTimer != null) requestAssignment(true);
         }, 15000);
         controls();
     }
@@ -355,7 +355,6 @@ class Main {
         armedOrigin = null;
         input("autoStart").checked = false;
         chat.setAutoStart(false);
-        text("autoStartStatus", "");
     }
 
     static function knownIdle(response:Response):Bool {
@@ -372,26 +371,25 @@ class Main {
         }
         autoStart = true;
         chat.setAutoStart(true);
-        text("autoStartStatus", "Verifica dell’incarico iniziale…");
         requestAssignment(true);
     }
 
     static function requestAssignment(automatic:Bool = false):Void {
         var config = readConfig();
-        if (!canReceive(config) || (!automatic && hasJsonDraft())) return;
+        if ((automatic && chat.pending) || !canReceive(config) || (!automatic && hasJsonDraft())) return;
         automaticRequest = automatic;
         discardReply = false;
         inboxTimedOut = false;
         pendingConfig = Json.stringify(config);
         var id = ++inboxRequestId;
-        if (!automatic) text("inboxStatus", "Lettura di origin/runner-inbox…");
+        if (!automatic) inboxNotice("");
         controls();
         send({kind:RequestKind.Receive, config:config, requestId:id});
         Browser.window.setTimeout(function() {
             if (pendingConfig != null && id == inboxRequestId && !discardReply) {
                 // A UI timeout does not cancel the native fetch. Keep the slot until reply/disconnect.
                 inboxTimedOut = true;
-                text("inboxStatus", "Runner in ritardo. Attendi la risposta o ricarica la sidebar.");
+                inboxNotice("Attendi la risposta o ricarica la sidebar.", "warn");
                 controls();
             }
         }, 20000);
@@ -402,19 +400,24 @@ class Main {
         var unchanged = pendingConfig == Json.stringify(readConfig());
         pendingConfig = null;
         var task = response.assignment;
+        // Leave the ID unseen so the next poll can validate it again after delivery.
+        if (automaticRequest && chat.pending) {
+            controls();
+            return;
+        }
         if (autoStart && automaticRequest && !discardReply) {
             if (!runnerIdle() || !knownIdle(current) || !knownIdle(response) || inboxTimedOut ||
                 response.message != "" || task == null || response.originKey == null || response.alreadyStarted == null ||
                 (armedOrigin != null && armedOrigin != response.originKey)) {
                 disarm();
-                inboxNotice("Avvio automatico sospeso. " + response.message);
+                inboxNotice("Avvio automatico sospeso. " + (response.message != "" ? response.message :
+                    inboxTimedOut ? "Runner in ritardo." : "Verifica stato, origine e incarico."), "warn");
                 return;
             }
             if (armedOrigin == null || response.alreadyStarted == true) {
                 // Establish the baseline even when this ID has already been imported.
                 armedOrigin = response.originKey;
                 receivedIds.set(assignmentKey(task.id), true);
-                text("autoStartStatus", "Avvio automatico attivo per i nuovi ID.");
                 inboxNotice("ID escluso dall’avvio automatico: " + task.id);
                 controls();
                 return;
@@ -425,16 +428,16 @@ class Main {
             return;
         }
         if (inboxTimedOut) {
-            inboxNotice("Risposta tardiva ignorata. Puoi riprovare.");
+            inboxNotice("Risposta tardiva ignorata. Puoi riprovare.", "warn");
         } else if (response.message != "" || task == null) {
-            inboxNotice(response.message == "" ? "Incarico mancante." : response.message);
+            inboxNotice(response.message == "" ? "Incarico mancante." : response.message, "error");
         } else if (automaticRequest && receivedIds.exists(assignmentKey(task.id))) {
             inboxNotice("Nessun nuovo incarico.");
-        } else if (automaticRequest && (draft || !unchanged || hasJsonDraft() || chat.busy)) {
+        } else if (automaticRequest && (draft || !unchanged || hasJsonDraft())) {
             if (autoStart) receivedIds.set(assignmentKey(task.id), true);
-            inboxNotice("Nuovo incarico disponibile (" + task.id + "). Premi Ricevi incarico per sostituire i campi.");
+            inboxNotice("Nuovo incarico disponibile (" + task.id + "). Premi Ricevi incarico per sostituire i campi.", "warn");
         } else if (!unchanged || hasJsonDraft()) {
-            text("inboxStatus", "Campi modificati durante la ricezione. Riprova.");
+            inboxNotice("Campi modificati durante la ricezione. Riprova.", "warn");
         } else {
             area("prompt").value = task.prompt;
             input("model").value = task.model;
@@ -444,18 +447,18 @@ class Main {
             draft = true;
             settingsChanged();
             if (automaticRequest && autoStart) {
-                text("inboxStatus", "Avvio automatico richiesto per " + task.id);
+                inboxNotice("");
                 start(true);
             } else {
-                text("inboxStatus", "Controlla l’incarico prima di premere Avvia.");
+                inboxNotice("Incarico ricevuto. Controllalo prima di avviare.", "ok");
             }
         }
         controls();
     }
 
-    static function inboxNotice(message:String):Void {
+    static function inboxNotice(message:String, level:String = "idle"):Void {
         // Avoid announcing the same polling result every 15 seconds in the live region.
-        if (element("inboxStatus").textContent != message) text("inboxStatus", message);
+        feedback("inboxStatus", message, level);
     }
 
     static function assignmentKey(id:String):String {
@@ -500,7 +503,7 @@ class Main {
 
     static function connect():Void {
         if (port != null) return;
-        check("runner", "idle", "Connessione in corso…");
+        check("runner", "active", "Connessione in corso…");
         try {
             port = FirefoxRuntime.connectNative("ai_lab_runner");
             port.onMessage.addListener(render);
@@ -520,14 +523,14 @@ class Main {
         startPending = false;
         diagnosing = false;
         diskProfilesRequested = diskProfilesLoading = diskProfilesReady = false;
-        if (pendingConfig != null) text("inboxStatus", "Ricezione interrotta.");
+        if (pendingConfig != null) inboxNotice("Ricezione interrotta.", "warn");
         pendingConfig = null;
         branchesLoading = false;
         diagnosticId++;
-        check("runner", "error", previous.error == null ? "Host disconnesso" : previous.error.message);
+        check("runner", previous.error == null ? "idle" : "error", previous.error == null ? "Host disconnesso" : previous.error.message);
         check("codex", "idle", "Da verificare dopo la riconnessione");
         check("repository", "idle", "Da verificare dopo la riconnessione");
-        text("status", "Stato non aggiornato");
+        feedback("status", "Stato non aggiornato", "idle");
         controls();
     }
 
@@ -537,8 +540,8 @@ class Main {
         diagnosing = true;
         var id = ++diagnosticId;
         pendingDiagnosticId = id;
-        check("codex", "idle", "Verifica in corso…");
-        check("repository", "idle", "Verifica in corso…");
+        check("codex", "active", "Verifica in corso…");
+        check("repository", "active", "Verifica in corso…");
         controls();
         send({kind:RequestKind.Diagnose, config:readConfig(), requestId:id});
         haxe.Timer.delay(function() {
@@ -555,7 +558,7 @@ class Main {
         if (tuning) text("chatTuning", "Verifica…");
         var bound = chat.target;
         var label = bound == null ? "Tab attiva" : "Chat collegata";
-        check("chatgpt", "idle", "Verifica " + label + "…");
+        check("chatgpt", "active", "Verifica " + label + "…");
         var lookup = bound == null ? FirefoxTabs.query({active:true, currentWindow:true}) :
             FirefoxTabs.get(bound.tabId).then(function(tab) return [tab]);
         lookup.then(function(tabs) {
@@ -580,7 +583,7 @@ class Main {
                         default: "stato non riconosciuto";
                     };
                     if (response.composerFound == true) {
-                        check("chatgpt", response.state == "unknown" ? "warn" : "ok",
+                        check("chatgpt", response.state == "idle" ? "ok" : response.state == "generating" ? "active" : "warn",
                             label + " · " + response.selector + " · " + state);
                     } else {
                         check("chatgpt", "warn", label + " · campo di input non rilevato");
@@ -604,6 +607,7 @@ class Main {
     }
 
     static function start(automatic:Bool = false):Void {
+        if (chat.pending) return;
         previousTaskId = current == null || current.task == null ? null : current.task.id;
         startPending = true;
         text("error", "");
@@ -649,7 +653,8 @@ class Main {
         }
         if (startPending && response.kind == "state" && response.canCancel && response.task != null && response.task.id != previousTaskId) {
             if (submittedConfig == Json.stringify(readConfig())) draft = false;
-            chat.track(response.task.id);
+            // An unattended inbox without a linked chat needs no notification slot.
+            if (!autoStart || chat.target != null) chat.track(response.task.id);
         }
         startPending = false;
         current = response;
@@ -666,7 +671,7 @@ class Main {
         text("error", response.message);
         var task = response.task;
         if (task == null) {
-            text("status", response.locked ? "Stato sconosciuto" : "Nessun task");
+            feedback("status", response.locked ? "Stato sconosciuto" : "Nessun task", response.locked ? "warn" : "idle");
             for (id in ["detail", "usage", "stdout", "stderr"]) text(id, "");
             showResult("");
         } else {
@@ -677,7 +682,13 @@ class Main {
                 case TaskStatus.Interrupted: "Interrotto";
                 case TaskStatus.Unknown: knownIdle(response) ? "Esito sconosciuto · inattività confermata" : "Stato sconosciuto";
             };
-            text("status", status + " · " + Std.int(task.durationMs / 1000) + " s");
+            var level = switch (task.status) {
+                case TaskStatus.Succeeded: "ok";
+                case TaskStatus.Running: "active";
+                case TaskStatus.Failed: "error";
+                case TaskStatus.Interrupted, TaskStatus.Unknown: "warn";
+            };
+            feedback("status", status + " · " + Std.int(task.durationMs / 1000) + " s", level);
             var mode = task.config.fake == true ? "Fake Codex · offline" : task.config.cloud ? "Codex Cloud" : "Codex locale";
             if (task.config.model != "") mode += " · " + task.config.model;
             var detail = mode + "\n" + task.config.directory;
@@ -735,7 +746,8 @@ class Main {
             !profilesReady || diskProfilesLoading ? "Caricamento profili…" :
             pendingConfig != null ? "Ricezione incarico…" :
             branchesLoading ? "Lettura rami…" :
-            chat.busy ? "Attendi la conclusione dell’invio a ChatGPT." :
+            chat.busy ? "Invio a ChatGPT in corso…" :
+            chat.pending ? "Invia o archivia la notifica prima di avviare." :
             diagnosing ? "Diagnostica in corso…" :
             unknown ? "Verifica il task precedente e sblocca il nuovo avvio." :
             !knownIdle(current) ? "Task attivo o stato non verificabile." :
@@ -749,12 +761,14 @@ class Main {
         input("autoReceive").disabled = !connected || !profilesReady || diskProfilesLoading ||
             config.fake == true || StringTools.trim(config.directory) == "";
         input("autoStart").disabled = !autoStart && (inboxTimer == null || !canReceive(config) ||
-            !knownIdle(current) || chat.busy || draft || hasJsonDraft());
+            !knownIdle(current) || chat.pending || draft || hasJsonDraft());
         select().disabled = !profilesReady || diskProfilesLoading;
         button("saveProfile").disabled = !profilesReady || diskProfilesLoading;
         button("deleteProfile").disabled = !profilesReady || diskProfilesLoading;
         button("start").disabled = reason != "";
-        text("startReason", reason);
+        var active = startPending || pendingConfig != null || branchesLoading || diagnosing || diskProfilesLoading || chat.busy;
+        feedback("startReason", reason, !connected ? "idle" : active ? "active" : "warn");
+        automationFeedback(config);
         button("connect").hidden = connected;
         button("verify").disabled = diagnosing || running || startPending || pendingConfig != null;
         button("refresh").disabled = !connected || diagnosing || startPending;
@@ -762,9 +776,33 @@ class Main {
         element("unlockPanel").hidden = !connected || !unknown;
     }
 
+    static function automationFeedback(config:TaskConfig):Void {
+        var id = "autoStartStatus";
+        if (!connected) feedback(id, "Ricezione disconnessa.", "idle");
+        else if (config.fake == true) feedback(id, "Ricezione disponibile solo con Codex reale.", "idle");
+        else if (!profilesReady || diskProfilesLoading) feedback(id, "Ricezione in attesa dei profili.", "warn");
+        else if (StringTools.trim(config.directory) == "") feedback(id, "Ricezione in attesa della directory.", "warn");
+        else if (pendingConfig != null) {
+            if (inboxTimedOut) feedback(id, "Ricezione in ritardo.", "warn");
+            else feedback(id, autoStart && armedOrigin == null ? "Verifica dell’incarico iniziale…" : "Lettura inbox…", "active");
+        } else if (!runnerIdle()) feedback(id, "Ricezione in attesa del runner.", "warn");
+        else if (branchesLoading || diagnosing) feedback(id, "Ricezione in attesa delle verifiche.", "warn");
+        else if (hasJsonDraft()) feedback(id, "Ricezione manuale bloccata dal JSON.", "warn");
+        else if (inboxTimer == null) feedback(id, "Attiva la ricezione per l’avvio automatico.", "idle");
+        else if (chat.pending) feedback(id, "Ricezione automatica in pausa per la notifica.", "warn");
+        else if (!knownIdle(current)) feedback(id, "Avvio automatico in attesa di verifica.", "warn");
+        else if (draft) feedback(id, "Avvio automatico bloccato dai campi modificati.", "warn");
+        else if (!autoStart) feedback(id, "Ricezione automatica attiva.", "active");
+        else feedback(id, "Avvio automatico attivo per i nuovi ID.", "active");
+    }
+
+    static function feedback(id:String, message:String, level:String):Void {
+        if (element(id).textContent != message) text(id, message);
+        element(id).setAttribute("data-level", level);
+    }
+
     static function check(id:String, level:String, detail:String):Void {
-        text(id + "Check", detail);
-        element(id + "Check").setAttribute("data-level", level);
+        feedback(id + "Check", detail, level);
     }
 
     static function element(id:String):Element return Browser.document.getElementById(id);

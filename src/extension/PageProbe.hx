@@ -36,48 +36,58 @@ class PageProbe {
         var composer = ChatComposer.find(Browser.document);
         var url:String = message.url;
         var text:String = message.text;
-        var reason = if (activeAttempt != null) "Invio già in corso."
-            else if (ChatTarget.conversation(Browser.location.href) != url) "Conversazione cambiata."
-            else if (composer == null) "Campo di input non rilevato."
-            else switch (composer.state()) {
-                case "idle": null;
-                case "generating": "Chat in elaborazione.";
-                case "draft": "Bozza già presente.";
-                default: "Controlli del composer non riconosciuti.";
-            };
-        if (reason != null) {
-            respond({status:"blocked", reason:reason});
+        if (ChatTarget.conversation(Browser.location.href) != url) {
+            respond({status:"changed", reason:"Conversazione cambiata."});
             return;
         }
-        if (text == null || text == "") {
-            respond({status:"blocked", reason:"Notifica vuota."});
+        if (activeAttempt != null || composer == null || text == null || text == "") {
+            respond({status:"blocked", reason:activeAttempt != null ? "Invio già in corso." :
+                composer == null ? "Campo di input non rilevato." : "Notifica vuota."});
             return;
         }
+        if (!ready(composer, respond)) return;
         var input = composer.input;
-        activeAttempt = message.attempt;
-        cancelled = false;
         input.focus();
         if (Browser.document.activeElement != input) {
-            finish(respond, "blocked", "Campo di input non raggiungibile.");
+            respond({status:"blocked", reason:"Campo di input non raggiungibile."});
             return;
         }
+        // Focus handlers can change the conversation or restore a saved draft.
+        if (ChatTarget.conversation(Browser.location.href) != url) {
+            respond({status:"changed", reason:"Conversazione cambiata."});
+            return;
+        }
+        if (!ready(composer, respond)) return;
+        activeAttempt = message.attempt;
+        cancelled = false;
         // insertText triggers the editor input event, unlike assigning its HTML.
         try {
             Browser.document.execCommand("insertText", false, text);
         } catch (_:Dynamic) {
-            finish(respond, "draft", "Il browser ha rifiutato l'inserimento.");
+            finish(respond, "uncertain", "Il browser ha rifiutato l'inserimento.");
             return;
         }
         waitForSend(url, text, respond, Date.now().getTime() + 2000, false);
     }
 
+    // Only these two pre-insertion outcomes permit an unattended retry.
+    static function ready(composer:ChatComposer, respond:Dynamic->Void):Bool {
+        switch (composer.state()) {
+            case "idle": return true;
+            case "generating": respond({status:"busy", reason:"Chat in elaborazione."});
+            case "draft": respond({status:"userDraft", reason:"Bozza presente."});
+            default: respond({status:"blocked", reason:"Controlli del composer non riconosciuti."});
+        }
+        return false;
+    }
+
     static function waitForSend(url:String, text:String, respond:Dynamic->Void, deadline:Float, seen:Bool):Void {
         if (cancelled) {
-            finish(respond, "draft", "Invio sospeso.");
+            finish(respond, "uncertain", "Invio sospeso.");
             return;
         }
         if (ChatTarget.conversation(Browser.location.href) != url) {
-            finish(respond, "draft", "Conversazione cambiata.");
+            finish(respond, "uncertain", "Conversazione cambiata.");
             return;
         }
 
@@ -86,7 +96,7 @@ class PageProbe {
         var composer = ChatComposer.find(Browser.document);
         if (composer != null) {
             if (composer.generating()) {
-                finish(respond, "draft", "Chat in elaborazione.");
+                finish(respond, "uncertain", "Chat in elaborazione.");
                 return;
             }
             var draft = composer.draft();
@@ -94,12 +104,16 @@ class PageProbe {
                 seen = true;
                 var button = composer.sendButton();
                 if (button != null && !button.disabled && button.offsetWidth > 0) {
-                    button.click();
-                    finish(respond, "clicked", "");
+                    try {
+                        button.click();
+                        verifyClick(url, respond, Date.now().getTime() + 2000);
+                    } catch (_:Dynamic) {
+                        finish(respond, "uncertain", "Click non verificabile.");
+                    }
                     return;
                 }
             } else if (draft != "" || seen) {
-                finish(respond, "draft", "La bozza è stata modificata.");
+                finish(respond, "uncertain", "La bozza è stata modificata.");
                 return;
             }
         }
@@ -107,10 +121,26 @@ class PageProbe {
         if (Date.now().getTime() >= deadline) {
             var reason = seen ? "Pulsante di invio non rilevato o disabilitato." : "Il testo non è comparso nel composer.";
             if (composer == null) reason = "Campo di input non rilevato dopo l'inserimento.";
-            finish(respond, "draft", reason);
+            finish(respond, "uncertain", reason);
             return;
         }
         haxe.Timer.delay(function() waitForSend(url, text, respond, deadline, seen), 50);
+    }
+
+    // A cleared composer signals a request, never proof of delivery.
+    static function verifyClick(url:String, respond:Dynamic->Void, deadline:Float):Void {
+        if (!cancelled && ChatTarget.conversation(Browser.location.href) == url) {
+            var composer = ChatComposer.find(Browser.document);
+            if (composer != null && composer.draft() == "") {
+                finish(respond, "clicked", "");
+                return;
+            }
+            if (Date.now().getTime() < deadline) {
+                haxe.Timer.delay(function() verifyClick(url, respond, deadline), 100);
+                return;
+            }
+        }
+        finish(respond, "uncertain", "Esito del click non verificabile.");
     }
 
     static function finish(respond:Dynamic->Void, status:String, reason:String):Void {

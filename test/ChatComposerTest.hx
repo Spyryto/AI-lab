@@ -1,3 +1,4 @@
+import runner.Node.Fs;
 import extension.ChatComposer;
 
 class ChatComposerTest {
@@ -52,6 +53,51 @@ class ChatComposerTest {
         sending = true;
         check(composer.sendButton() == submit, "submit nel contenitore del composer");
         check(composer.state() == "unknown", "submit già abilitato impedisce scrittura");
+
+        // Exercise the actual content script separately from the sidebar fixture.
+        var listener:Dynamic = null;
+        var location = {href:"https://chatgpt.com/c/test"};
+        var context = {
+            window:{document:document, location:location},
+            browser:{runtime:{onMessage:{addListener:function(callback) listener = callback}}}
+        };
+        var source = Fs.readFileSync("build/page-probe.js", "utf8");
+        js.Syntax.code("require('node:vm').runInNewContext({0}, {1})", source, context);
+        var writes = 0;
+        var clicks = 0;
+        var failClick = false;
+        editor.focus = function() document.activeElement = editor;
+        document.execCommand = function(_, _, text:String) {
+            writes++;
+            sending = true;
+            editor.textContent = text;
+            return true;
+        };
+        (cast submit:Dynamic).click = function() {
+            clicks++;
+            if (failClick) throw "click";
+            editor.textContent = "";
+            sending = false;
+        };
+        function notify():String {
+            var result:String = null;
+            listener({kind:"ai-lab-notice", attempt:"test", text:"avviso", url:"https://chatgpt.com/c/test"},
+                null, function(response:Dynamic) result = response.status);
+            return result;
+        }
+        sending = false;
+        generating = true;
+        check(notify() == "busy" && writes == 0, "nessun inserimento durante generazione");
+        generating = false;
+        idle = true;
+        editor.textContent = "  ";
+        check(notify() == "userDraft" && writes == 0 && editor.textContent == "  ", "preservati anche gli spazi");
+        editor.textContent = "";
+        check(notify() == "clicked" && writes == 1 && clicks == 1, "un click dopo la liberazione");
+        failClick = true;
+        check(notify() == "uncertain" && clicks == 2 && editor.textContent == "avviso", "click incerto dopo inserimento");
+        location.href += "2";
+        check(notify() == "changed" && writes == 2, "URL ricontrollato dalla pagina");
 
         editors.push(makeEditor());
         check((cast ChatComposer.find(cast document).input:Dynamic) == editor, "esclusione editor senza controlli");
