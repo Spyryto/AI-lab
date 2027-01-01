@@ -1,9 +1,21 @@
 import runner.Node.Fs;
 import shared.Protocol.Request;
 import shared.Protocol.RequestKind;
+import shared.Protocol.ProfileData;
 
 class SidebarInboxTest {
     public static function run(check:(Bool, String)->Void):Void {
+        runSidebar(check, ProfilesTest.backup());
+        var archive = ProfilesTest.backup();
+        archive.items[0].id = "saved-42";
+        archive.items[0].config.directory = "repo-nativo";
+        archive.items[0].config.prompt = "";
+        archive.selected = "saved-42";
+        runSidebar(check, ProfilesTest.backup(), archive);
+        runSidebar(check);
+    }
+
+    static function runSidebar(check:(Bool, String)->Void, ?backup:ProfileData, ?archive:ProfileData):Void {
         // Run the packaged sidebar code with a synchronous Firefox fixture and a manual clock.
         var fields = new Map<String, Dynamic>();
         function field(id:String):Dynamic {
@@ -30,9 +42,12 @@ class SidebarInboxTest {
             callback();
         }
         var consent = false;
+        var profileName = " Nuovo ";
         var window = {
             location:{hash:""},
+            prompt:function(_, _) return profileName,
             confirm:function(message:String) {
+                if (message.indexOf("Eliminare") >= 0) return consent;
                 if (message.indexOf("Scartare") >= 0) return consent;
                 if (message.indexOf("non è più attivo") >= 0) return true;
                 check(message.indexOf("origin") >= 0 && message.indexOf("token") >= 0, "consenso esplicito");
@@ -87,11 +102,15 @@ class SidebarInboxTest {
                 }
             },
             storage:{local:{
-                get:function(_) return resolved({}),
-                set:function(_) return js.lib.Promise.resolve(true)
+                get:function(_) return resolved({profiles:backup}),
+                set:function(value:Dynamic) {
+                    backup = value.profiles;
+                    return js.lib.Promise.resolve(true);
+                }
             }}
         };
-        var context = {window:window, browser:browser, setInterval:function(_, _) return 0};
+        // Firefox returns arrays in the sidebar's realm. Share the constructor for instanceof checks.
+        var context = {window:window, browser:browser, Array:js.Syntax.code("Array"), setInterval:function(_, _) return 0};
         var source = Fs.readFileSync("build/sidebar.js", "utf8");
         js.Syntax.code("require('node:vm').runInNewContext({0}, {1})", source, context);
 
@@ -114,6 +133,41 @@ class SidebarInboxTest {
             field("autoStart").onchange(null);
         }
         state(false);
+        if (backup != null) {
+            check(field("profile").value == "saved-10" && field("branch").value == "topic" &&
+                field("prompt").value == "" && !field("deleteProfile").hidden, "ripristino Firefox");
+            reply({kind:"profiles", message:"", profiles:archive});
+            if (archive != null) {
+                check(field("directory").value == "repo-nativo" && field("profile").value == "saved-42" &&
+                    backup.selected == "saved-42" && backup.items.length == 1 && backup.items[0].id == "saved-42",
+                    "archivio nativo prioritario e backup Firefox aggiornato");
+                return;
+            }
+            var migration = messages[messages.length - 1];
+            check(migration.kind == SaveProfiles && migration.profiles.selected == "saved-10" &&
+                migration.profiles.items[0].config.prompt == "" && migration.profiles.items[0].config.branch == "topic",
+                "migrazione del backup verso archivio vuoto");
+            enable();
+            field("profile").value = "local";
+            field("profile").onchange(null);
+            check(tick == null && !field("autoReceive").checked && field("branch").value == "" &&
+                field("deleteProfile").hidden, "cambio profilo azzera ricezione e ramo");
+            field("prompt").value = "bozza";
+            field("saveProfile").onclick(null);
+            var id = backup.selected;
+            check(backup.items.length == 2 && backup.items[1].name == "Nuovo" &&
+                backup.items[1].config.prompt == "" && field("prompt").value == "bozza", "salvataggio senza bozza");
+            profileName = "Modifica";
+            field("saveProfile").onclick(null);
+            check(backup.selected == id && backup.items[1].name == "Modifica", "modifica dalla sidebar");
+            field("deleteProfile").onclick(null);
+            check(backup.selected == id, "eliminazione annullata");
+            consent = true;
+            field("deleteProfile").onclick(null);
+            check(backup.items.length == 1 && backup.selected == "fake" && field("saveProfile").hidden &&
+                field("prompt").value == "bozza", "eliminazione confermata conserva la bozza");
+            return;
+        }
         reply({kind:"profiles", message:""});
         field("checkUpdate").onclick(null);
         check(messages[messages.length - 1].kind == CheckUpdate && field("prepareUpdate").hidden,

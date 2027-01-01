@@ -119,6 +119,8 @@ Dopo un'interruzione, solo dopo aver verificato che il task non sia più attivo:
 
 Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node build/test.js`, `node build/package.js`. Nessun account Codex richiesto per i test.
 
+La logica in memoria dei profili è in `src/extension/Profiles.hx`. La sidebar coordina interfaccia e persistenza. Dopo la compilazione, `node build/test.js` esegue anche i test isolati in `ProfilesTest` e le regressioni della sidebar in `SidebarInboxTest`.
+
 I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella di installazione attiva.
 
 ## Distribuzione
