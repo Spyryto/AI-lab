@@ -1,15 +1,15 @@
-# AI-lab 0.1.13 — sviluppo
+# AI-lab 0.1.14 — sviluppo
 
 ## Windows (Firefox + Node.js 22 + Codex CLI)
 
-1. Estrai l’artifact CI `ai-lab-windows-0.1.13` in una cartella temporanea separata dalla destinazione e da `%USERPROFILE%\.ai-lab`.
+1. Estrai l’artifact CI `ai-lab-windows-0.1.14` in una cartella temporanea separata dalla destinazione e da `%USERPROFILE%\.ai-lab`.
 2. Termina i task e chiudi la sidebar AI-lab in tutte le finestre. Dalla cartella estratta esegui `install.bat` e conferma con **S**. La destinazione iniziale è `%USERPROFILE%\.ai-lab\install`. Per scegliere una nuova cartella dedicata usa ad esempio `install.bat --install-dir "D:\Tools\AI-lab"`. Le installazioni successive senza argomenti riusano la scelta. Profili, inbox, stato e log restano in `%USERPROFILE%\.ai-lab`.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona il file `extension\manifest.json` indicato dall’installer. Se cambi destinazione, rimuovi prima la vecchia estensione temporanea e carica il nuovo manifest. La vecchia installazione resta sul disco. Usa solo la nuova copia (il vecchio `update.bat` della 0.1.12 viene rinominato in `update.bat.disabled`). Puoi eliminare la cartella estratta.
 4. Apri manualmente la sidebar **AI-lab** nella finestra Firefox scelta, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
 
 ## Aggiornamenti Windows
 
-Per passare dalla 0.1.12 alla candidata non pubblicata usa l’artifact CI come sopra. A percorso invariato scegli **Ricarica** in Firefox.
+Per passare dalla 0.1.12 o da una build 0.1.13 alla candidata non pubblicata usa l’artifact CI come sopra. A percorso invariato scegli **Ricarica** in Firefox.
 
 Per controllare le release pubblicate usa **Connessioni → Aggiornamenti → Controlla su GitHub** oppure `node runner.js update --check` nella cartella di installazione attiva. Il controllo è manuale e legge solo i metadati pubblici. In assenza di release pubbliche accessibili, con limiti API o errori di rete la verifica fallisce e l’installazione resta invariata.
 
@@ -123,6 +123,6 @@ I test usano cartelle temporanee e simulano la registrazione dell’host. Per la
 
 ## Distribuzione
 
-La CI carica solo `build/package/` e GitHub lo comprime una volta. Il packager genera separatamente `build/release/ai-lab-windows-0.1.13.zip` e `ai-lab-windows-0.1.13.zip.sha256`. Per verificare lo ZIP della release prima di estrarlo, confronta il primo campo del file SHA-256 con il risultato di `Get-FileHash .\ai-lab-windows-0.1.13.zip -Algorithm SHA256` in PowerShell. Il checksum riguarda esclusivamente lo ZIP della release.
+La CI carica solo `build/package/` e GitHub lo comprime una volta. Il packager genera separatamente `build/release/ai-lab-windows-0.1.14.zip` e `ai-lab-windows-0.1.14.zip.sha256`. Per verificare lo ZIP della release prima di estrarlo, confronta il primo campo del file SHA-256 con il risultato di `Get-FileHash .\ai-lab-windows-0.1.14.zip -Algorithm SHA256` in PowerShell. Il checksum riguarda esclusivamente lo ZIP della release.
 
-In GitHub Actions, **Prepare draft release** si avvia solo manualmente sul ramo scelto. Dopo build e test Windows crea una bozza per il commit selezionato con tag proposto `v0.1.13` e allega ZIP e checksum. Verifica commit, versione e allegati prima dell’eventuale pubblicazione manuale. Nessuna firma Mozilla e nessun aggiornamento autonomo.
+In GitHub Actions, **Prepare draft release** si avvia solo manualmente sul ramo scelto. Dopo build e test Windows crea una bozza per il commit selezionato con tag proposto `v0.1.14` e allega ZIP e checksum. Verifica commit, versione e allegati prima dell’eventuale pubblicazione manuale. Nessuna firma Mozilla e nessun aggiornamento autonomo.

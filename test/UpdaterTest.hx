@@ -85,7 +85,7 @@ class UpdaterTest {
         var manifestPath = Path.join(source, "extension", "manifest.json");
         var old = haxe.Json.parse(Fs.readFileSync(manifestPath, "utf8"));
         old.version = "0.1.12";
-        check(version == "0.1.13" && Release.newer(version, old.version), "aggiornamento 0.1.12 → 0.1.13");
+        check(Release.newer(version, old.version), "aggiornamento dalla 0.1.12 alla versione del pacchetto");
         reject(Package.encode(file -> file == "extension/manifest.json" ? Bytes.ofString(haxe.Json.stringify(old))
             : Bytes.ofHex(Fs.readFileSync(Path.join(source, file), "hex"))), "manifest diverso dal tag");
 
@@ -145,7 +145,7 @@ class UpdaterTest {
         apply();
         check(runner.Updater.installed(store) == version && Fs.readFileSync(log, "utf8") == "preserved"
             && fails(apply), "release installata, log conservato e conferma obsoleta respinta");
-        check(Fs.readFileSync(profiles, "utf8") == originalProfiles, "profili conservati dopo il passaggio alla 0.1.13");
+        check(Fs.readFileSync(profiles, "utf8") == originalProfiles, "profili conservati dopo il passaggio alla nuova versione");
 
         check(Install.update(source, store, _ -> {}, null, standard) == manifest
             && InstallPath.selected(store) == standard && Fs.existsSync(legacyBatch)
