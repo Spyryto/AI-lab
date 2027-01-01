@@ -1,0 +1,565 @@
+{
+  "experiment": "003",
+  "branch": "experiment/003-review",
+  "sourceCommit": "d4abc36c558bcbe67527322dc85c6de563610996",
+  "baseCommit": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "srcTree": "e635029c3fb4b0cc8b6f2475fac14ea0c0bf8b7c",
+  "context": {
+    "Riferimenti Haxe": "In src/extension/Main.hx, main collega Avvia a start (65), Ricevi a requestAssignment (81), Avvia automaticamente a changeAutoStart (83), chat.onSuspend a disarm e chat.onChange a controls (120–121). controls (784) usa readConfig, knownIdle, canReceive, hasJsonDraft e automationFeedback. knownIdle è usata anche da receiveAssignment, prepareUpdate, render e automationFeedback. runnerIdle è usata da canReceive, receiveAssignment e automationFeedback. render chiama receiveAssignment (692), chat.track (702) e chat.observe (753).",
+    "Lettura dei sorgenti nelle posizioni indicate": {
+      "Stato": "Main 372–375 richiede risposta presente, locked e canCancel esplicitamente false, task assente o TaskSafety.inactive. In shared/Protocol.hx 54–61 sono inattivi Succeeded, Failed, Interrupted e Unknown con id non nullo uguale a inactiveConfirmedFor. runnerIdle (482–485) richiede connessione, current presente, nessun lock, canCancel falso, nessun avvio pendente e task assente o diverso da Running. Ammette anche Unknown non confermato.",
+      "Avvia": "Main 785–815 usa il primo motivo applicabile in ordine di disconnessione, avvio pendente, profili non pronti o in caricamento da disco, ricezione pendente, lettura rami, chat.busy, chat.pending, diagnostica, Unknown senza canCancel e senza knownIdle, altro stato senza knownIdle, directory vuota per profilo reale, JSON presente, prompt vuoto. Le stringhe sono valutate dopo trim. reason determina disabled e startReason. ChatLink.hx 21–34 distingue notifica presente da invio in corso.",
+      "Ricevi": "canReceive (487–490) aggiunge a runnerIdle assenza di ricezione, lettura rami e diagnostica, profili pronti senza caricamento da disco, profilo reale e directory non vuota. Il pulsante (805) esclude anche JSON presente. requestAssignment (389–408) controlla canReceive, blocca il manuale per JSON e l’automatico per chat.pending. Il timeout mantiene pendingConfig.",
+      "Automazione": "Main 806–809 distingue autoReceive da autoStart. Quando autoStart è spento, per abilitarlo servono timer, canReceive, knownIdle, nessuna notifica, draft falso e JSON vuoto. automationFeedback (824–842) valuta in ordine connessione, profilo fake, caricamento profili, directory, ricezione pendente, runnerIdle, rami o diagnostica, JSON, timer, notifica, knownIdle, draft e autoStart. changeAutoStart (377–387) verifica checkbox e conferma, poi richiede subito la ricezione. Il timer interroga ogni 15 secondi (352–362).",
+      "Risposta": "receiveAssignment (410–468) correla requestId e configurazione pendente. In automatico una notifica sospende l’elaborazione. Con avvio armato e risposta non scartata verifica anche stato corrente e ricevuto, timeout, messaggio, incarico, origine e alreadyStarted. La prima origine e gli ID già avviati sono registrati senza avvio. Seguono controlli su scarto, runner, duplicati, bozze e configurazione. Il ramo di importazione può chiamare start(true).",
+      "Confine nativo": "start (646–657) ritorna per updating o chat.pending. Start invia config e assignmentOrigin, StartAutomatic invia requestId e armedOrigin. send usa NativePort.postMessage (662). In runner/NativeHost.hx 65–89 e 115–123 Receive conserva la richiesta validata, StartAutomatic consuma quella pendente e confronta ID e origine. TaskRunner.start (40–62) verifica attività e lock, acquisisce il lock, chiama TaskStore.requireKnownStatus e controlla incarico e origine. TaskStore.hx 49–66 distingue duplicati automatici e manuali e usa TaskSafety.inactive per lo stato precedente."
+    }
+  },
+  "provenance": "Comandi di verifica e analisi. Haxe ufficiale Linux x64 in /tmp/ailab003, eseguito dalla stessa directory su src, test e build.hxml esportati con git archive HEAD. I due target con dump ripetono separatamente le opzioni JS di build.hxml. Dipendenze lette da dump/js/dependencies.dump per ciascuna compilazione. Nessuna esecuzione dei JS.",
+  "commands": [
+    [
+      "git rev-parse HEAD",
+      0,
+      "bd30f8c35d4cd631ca5e26f3f3fc7e3b690eec10 prima del recupero, sourceCommit dopo git switch"
+    ],
+    [
+      "git fetch --no-tags origin refs/heads/experiment/003-review",
+      0
+    ],
+    [
+      "git rev-parse FETCH_HEAD",
+      0,
+      "sourceCommit"
+    ],
+    [
+      "git switch -c experiment/003-review d4abc36c558bcbe67527322dc85c6de563610996",
+      0
+    ],
+    [
+      "git diff --exit-code 0d294b7c909ffda42a496ddfa4d27784c473f89f HEAD -- src/",
+      0,
+      "nessuna differenza"
+    ],
+    [
+      "git rev-parse HEAD:src 0d294b7c909ffda42a496ddfa4d27784c473f89f:src",
+      0,
+      "srcTree identico"
+    ],
+    [
+      "which haxe",
+      1,
+      "assente dal PATH"
+    ],
+    [
+      "./haxe --version",
+      0,
+      "4.3.7"
+    ],
+    [
+      "node --version",
+      0,
+      "v24.22.3"
+    ],
+    [
+      "./haxe build.hxml",
+      0
+    ],
+    [
+      "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 -D dump-dependencies -D dump",
+      0,
+      "extension/Main.dump contiene shared.TaskSafety, get_pending, get_busy e postMessage con parametro shared.Request"
+    ],
+    [
+      "./haxe -cp src -main runner.Main -js build/runner.js -D js-es=6 -D dump-dependencies -D dump",
+      0
+    ],
+    [
+      "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@15272@usage",
+      0,
+      "sonda sul parametro response, esclusa"
+    ],
+    [
+      "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@15248@usage",
+      0,
+      "sonda vuota"
+    ]
+  ],
+  "directDependencies": {
+    "scope": "Selezione per modulo sotto src. Librerie standard ed extern della distribuzione Haxe esclusi. Archi verso moduli locali di binding separati.",
+    "project": {
+      "extension.Main": [
+        "extension.ChatLink",
+        "extension.Profiles",
+        "shared.Protocol"
+      ],
+      "extension.ChatLink": [
+        "shared.Protocol",
+        "shared.CompletionNotice",
+        "shared.ChatTarget"
+      ],
+      "extension.Profiles": [
+        "shared.Protocol"
+      ],
+      "shared.CompletionNotice": [
+        "shared.Protocol"
+      ],
+      "runner.NativeHost": [
+        "shared.Protocol",
+        "runner.TaskRunner",
+        "runner.Inbox"
+      ],
+      "runner.TaskRunner": [
+        "shared.Protocol",
+        "runner.TaskStore",
+        "runner.Inbox"
+      ],
+      "runner.TaskStore": [
+        "shared.Protocol"
+      ]
+    },
+    "localBindings": {
+      "extension.Main": [
+        "extension.Firefox"
+      ],
+      "extension.ChatLink": [
+        "extension.Firefox"
+      ],
+      "extension.Firefox": [
+        "shared.Protocol"
+      ],
+      "runner.NativeHost": [
+        "runner.Node"
+      ],
+      "runner.TaskRunner": [
+        "runner.Node"
+      ],
+      "runner.TaskStore": [
+        "runner.Node"
+      ]
+    }
+  },
+  "displayNotes": "query indica file, riga e colonna iniziale del simbolo interrogato (da 1). positions riporta gli intervalli Haxe sotto src, estensione .hx omessa. @usage va dalla dichiarazione agli usi selezionati, @position dall’uso alla dichiarazione. Gli intervalli dei getter sintetici hanno la lunghezza del getter. Le liste vuote delle proprietà riguardano solo @usage. Per postMessage è conservato il solo invio della sidebar verificato con @position.",
+  "display": [
+    {
+      "symbol": "knownIdle",
+      "query": "src/extension/Main.hx:372:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@15262@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:421:35-44",
+        "extension/Main:421:58-67",
+        "extension/Main:533:44-53",
+        "extension/Main:707:62-71",
+        "extension/Main:728:42-51",
+        "extension/Main:787:59-68",
+        "extension/Main:798:14-23",
+        "extension/Main:809:14-23",
+        "extension/Main:838:19-28"
+      ]
+    },
+    {
+      "symbol": "canReceive",
+      "query": "src/extension/Main.hx:487:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@20655@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:391:45-55",
+        "extension/Main:805:43-53",
+        "extension/Main:808:77-87"
+      ]
+    },
+    {
+      "symbol": "runnerIdle",
+      "query": "src/extension/Main.hx:482:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@20422@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:421:18-28",
+        "extension/Main:438:30-40",
+        "extension/Main:488:16-26",
+        "extension/Main:833:21-31"
+      ]
+    },
+    {
+      "symbol": "hasJsonDraft",
+      "query": "src/extension/Main.hx:480:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@20326@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:391:82-94",
+        "extension/Main:448:64-76",
+        "extension/Main:451:34-46",
+        "extension/Main:805:65-77",
+        "extension/Main:809:61-73",
+        "extension/Main:835:18-30"
+      ]
+    },
+    {
+      "symbol": "controls",
+      "query": "src/extension/Main.hx:784:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@35409@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:100:52-60",
+        "extension/Main:117:17-25",
+        "extension/Main:121:29-37",
+        "extension/Main:141:13-21",
+        "extension/Main:146:13-21",
+        "extension/Main:157:9-17",
+        "extension/Main:162:17-25",
+        "extension/Main:172:13-21",
+        "extension/Main:183:9-17",
+        "extension/Main:286:9-17",
+        "extension/Main:292:17-25",
+        "extension/Main:302:13-21",
+        "extension/Main:315:9-17",
+        "extension/Main:322:9-17",
+        "extension/Main:361:9-17",
+        "extension/Main:398:9-17",
+        "extension/Main:405:17-25",
+        "extension/Main:417:13-21",
+        "extension/Main:434:17-25",
+        "extension/Main:439:13-21",
+        "extension/Main:468:9-17",
+        "extension/Main:527:13-21",
+        "extension/Main:571:9-17",
+        "extension/Main:582:9-17",
+        "extension/Main:589:17-25",
+        "extension/Main:651:9-17",
+        "extension/Main:759:9-17"
+      ]
+    },
+    {
+      "symbol": "automationFeedback",
+      "query": "src/extension/Main.hx:824:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@38231@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:816:9-27"
+      ]
+    },
+    {
+      "symbol": "start",
+      "query": "src/extension/Main.hx:646:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@28486@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:65:51-56",
+        "extension/Main:463:17-22"
+      ]
+    },
+    {
+      "symbol": "requestAssignment",
+      "query": "src/extension/Main.hx:389:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@15975@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:81:57-74",
+        "extension/Main:359:37-54",
+        "extension/Main:386:9-26"
+      ]
+    },
+    {
+      "symbol": "receiveAssignment",
+      "query": "src/extension/Main.hx:410:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@16921@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:692:13-30"
+      ]
+    },
+    {
+      "symbol": "changeAutoStart",
+      "query": "src/extension/Main.hx:377:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@15494@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:83:55-70"
+      ]
+    },
+    {
+      "symbol": "disarm",
+      "query": "src/extension/Main.hx:364:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@15022@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:90:67-73",
+        "extension/Main:103:17-23",
+        "extension/Main:120:30-36",
+        "extension/Main:353:9-15",
+        "extension/Main:381:13-19",
+        "extension/Main:424:17-23",
+        "extension/Main:708:93-99"
+      ]
+    },
+    {
+      "symbol": "readConfig",
+      "query": "src/extension/Main.hx:325:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@13616@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:247:22-32",
+        "extension/Main:287:49-59",
+        "extension/Main:390:22-32",
+        "extension/Main:412:57-67",
+        "extension/Main:500:34-44",
+        "extension/Main:501:70-80",
+        "extension/Main:583:49-59",
+        "extension/Main:652:22-32",
+        "extension/Main:700:51-61",
+        "extension/Main:788:22-32"
+      ]
+    },
+    {
+      "symbol": "send",
+      "query": "src/extension/Main.hx:659:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@29119@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:66:53-57",
+        "extension/Main:74:17-21",
+        "extension/Main:104:122-126",
+        "extension/Main:108:21-25",
+        "extension/Main:156:9-13",
+        "extension/Main:239:45-49",
+        "extension/Main:287:9-13",
+        "extension/Main:399:9-13",
+        "extension/Main:523:13-17",
+        "extension/Main:583:9-13",
+        "extension/Main:655:24-28",
+        "extension/Main:656:14-18"
+      ]
+    },
+    {
+      "symbol": "pending",
+      "query": "src/extension/ChatLink.hx:21:16",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/ChatLink.hx@567@usage",
+      "exit": 0,
+      "positions": []
+    },
+    {
+      "symbol": "busy",
+      "query": "src/extension/ChatLink.hx:33:16",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/ChatLink.hx@956@usage",
+      "exit": 0,
+      "positions": []
+    },
+    {
+      "symbol": "track",
+      "query": "src/extension/ChatLink.hx:105:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/ChatLink.hx@3997@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:702:57-62"
+      ]
+    },
+    {
+      "symbol": "observe",
+      "query": "src/extension/ChatLink.hx:110:21",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/ChatLink.hx@4136@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:753:18-25"
+      ]
+    },
+    {
+      "symbol": "postMessage",
+      "query": "src/extension/Firefox.hx:18:14",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Firefox.hx@504@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:662:18-29"
+      ]
+    },
+    {
+      "symbol": "inactive",
+      "query": "src/shared/Protocol.hx:55:28",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/shared/Protocol.hx@1106@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:374:50-58"
+      ]
+    },
+    {
+      "symbol": "Receive",
+      "query": "src/extension/Main.hx:399:32",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@16439@position",
+      "exit": 0,
+      "positions": [
+        "shared/Protocol:91:9-16"
+      ]
+    },
+    {
+      "symbol": "StartAutomatic",
+      "query": "src/extension/Main.hx:655:47",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@28937@position",
+      "exit": 0,
+      "positions": [
+        "shared/Protocol:86:9-23"
+      ]
+    },
+    {
+      "symbol": "Start",
+      "query": "src/extension/Main.hx:656:37",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@29040@position",
+      "exit": 0,
+      "positions": [
+        "shared/Protocol:85:9-14"
+      ]
+    },
+    {
+      "symbol": "Running",
+      "query": "src/extension/Main.hx:484:72",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@20618@position",
+      "exit": 0,
+      "positions": [
+        "shared/Protocol:4:9-16"
+      ]
+    },
+    {
+      "symbol": "Unknown",
+      "query": "src/extension/Main.hx:787:47",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@35610@position",
+      "exit": 0,
+      "positions": [
+        "shared/Protocol:8:9-16"
+      ]
+    },
+    {
+      "symbol": "Receive",
+      "query": "src/runner/NativeHost.hx:65:34",
+      "command": "./haxe -cp src -main runner.Main -js build/runner.js -D js-es=6 --display src/runner/NativeHost.hx@2371@position",
+      "exit": 0,
+      "positions": [
+        "shared/Protocol:91:9-16"
+      ]
+    },
+    {
+      "symbol": "StartAutomatic",
+      "query": "src/runner/NativeHost.hx:115:34",
+      "command": "./haxe -cp src -main runner.Main -js build/runner.js -D js-es=6 --display src/runner/NativeHost.hx@5190@position",
+      "exit": 0,
+      "positions": [
+        "shared/Protocol:86:9-23"
+      ]
+    },
+    {
+      "symbol": "Start",
+      "query": "src/runner/NativeHost.hx:121:34",
+      "command": "./haxe -cp src -main runner.Main -js build/runner.js -D js-es=6 --display src/runner/NativeHost.hx@5638@position",
+      "exit": 0,
+      "positions": [
+        "shared/Protocol:85:9-14"
+      ]
+    },
+    {
+      "symbol": "start",
+      "query": "src/runner/TaskRunner.hx:40:21",
+      "command": "./haxe -cp src -main runner.Main -js build/runner.js -D js-es=6 --display src/runner/TaskRunner.hx@1039@usage",
+      "exit": 0,
+      "positions": [
+        "runner/NativeHost:120:28-33",
+        "runner/NativeHost:123:28-33"
+      ]
+    },
+    {
+      "symbol": "requireKnownStatus",
+      "query": "src/runner/TaskStore.hx:60:21",
+      "command": "./haxe -cp src -main runner.Main -js build/runner.js -D js-es=6 --display src/runner/TaskStore.hx@2060@usage",
+      "exit": 0,
+      "positions": [
+        "runner/TaskRunner:53:19-37",
+        "runner/TaskStore:35:9-27"
+      ]
+    },
+    {
+      "symbol": "recordStart",
+      "query": "src/runner/TaskStore.hx:49:21",
+      "command": "./haxe -cp src -main runner.Main -js build/runner.js -D js-es=6 --display src/runner/TaskStore.hx@1550@usage",
+      "exit": 0,
+      "positions": [
+        "runner/TaskRunner:61:23-34"
+      ]
+    },
+    {
+      "symbol": "inactive",
+      "query": "src/shared/Protocol.hx:55:28",
+      "command": "./haxe -cp src -main runner.Main -js build/runner.js -D js-es=6 --display src/shared/Protocol.hx@1106@usage",
+      "exit": 0,
+      "positions": [
+        "runner/TaskStore:64:61-69"
+      ]
+    },
+    {
+      "symbol": "get_pending",
+      "query": "src/extension/ChatLink.hx:22:14",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/ChatLink.hx@606@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:391:28-39",
+        "extension/Main:416:34-45",
+        "extension/Main:533:67-78",
+        "extension/Main:647:26-37",
+        "extension/Main:795:14-25",
+        "extension/Main:809:37-48",
+        "extension/Main:837:19-30"
+      ]
+    },
+    {
+      "symbol": "get_busy",
+      "query": "src/extension/ChatLink.hx:34:14",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/ChatLink.hx@992@usage",
+      "exit": 0,
+      "positions": [
+        "extension/Main:533:83-91",
+        "extension/Main:794:14-22",
+        "extension/Main:814:120-128"
+      ]
+    },
+    {
+      "symbol": "pending",
+      "query": "src/extension/Main.hx:795:18",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@36045@position",
+      "exit": 0,
+      "positions": [
+        "extension/ChatLink:21:16-23"
+      ]
+    },
+    {
+      "symbol": "busy",
+      "query": "src/extension/Main.hx:794:18",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@35991@position",
+      "exit": 0,
+      "positions": [
+        "extension/ChatLink:33:16-20"
+      ]
+    },
+    {
+      "symbol": "postMessage",
+      "query": "src/extension/Main.hx:662:18",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@29213@position",
+      "exit": 0,
+      "positions": [
+        "extension/Firefox:18:14-25"
+      ]
+    },
+    {
+      "symbol": "controls",
+      "query": "src/extension/Main.hx:121:29",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@5512@position",
+      "exit": 0,
+      "positions": [
+        "extension/Main:784:21-29"
+      ]
+    },
+    {
+      "symbol": "disarm",
+      "query": "src/extension/Main.hx:120:30",
+      "command": "./haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 --display src/extension/Main.hx@5476@position",
+      "exit": 0,
+      "positions": [
+        "extension/Main:364:21-27"
+      ]
+    }
+  ]
+}
