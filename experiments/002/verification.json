@@ -1,0 +1,81 @@
+{
+  "review": {
+    "branch": "experiment/002-review",
+    "verifiedHead": "8714c98927f8cafb9ef45f4d0e81b69242de473f"
+  },
+  "environment": {
+    "haxe --version": "4.3.7",
+    "node --version": "v24.22.3",
+    "isolation": "Quattro estrazioni git archive dai commit verificati, con HOME e TMPDIR nella rispettiva copia. Solo dati sintetici. ZIP temporanei interni alla suite, nessuna distribuzione.",
+    "FIXTURE": "Percorso assoluto di experiments/002 sul ramo review. Comandi eseguiti dalla radice di ciascuna copia."
+  },
+  "commands": {
+    "build": "haxe build.hxml",
+    "suite": "node build/test.js",
+    "dump": "haxe -cp src -main extension.Main -js build/sidebar-dump.js -D js-es=6 -D dump-dependencies",
+    "compileFixture": "haxe -cp \"$FIXTURE\" -main ProfileFixture -js build/fixture.js -D js-es=6",
+    "fixture": "node build/fixture.js"
+  },
+  "revisions": [
+    {
+      "id": "baseline",
+      "commit": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+      "exit": {"build": 0, "suite": 0, "dump": 0, "compileFixture": 0, "fixture": 0},
+      "errors": [],
+      "legacyPrompt": {"firefox": "legacy-text", "native": "legacy-text"},
+      "dependencies": "directProfiles"
+    },
+    {
+      "id": "01",
+      "commit": "bf3eb28e08563a8cc8cbe255d55550ae6ccf47fb",
+      "exit": {"build": 0, "suite": 0, "dump": 0, "compileFixture": 0, "fixture": 0},
+      "errors": [],
+      "legacyPrompt": {"firefox": "legacy-text", "native": "legacy-text"},
+      "dependencies": "directProfiles"
+    },
+    {
+      "id": "02",
+      "commit": "1aaaacad695a6fd5cb436a6d99fc030034720740",
+      "exit": {"build": 0, "suite": 0, "dump": 0, "compileFixture": 0, "fixture": 0},
+      "errors": [],
+      "legacyPrompt": {"firefox": "", "native": ""},
+      "dependencies": "directProfiles"
+    },
+    {
+      "id": "03",
+      "commit": "7c2a621078e5f791ddebb68ed6567fa5a5dd796e",
+      "exit": {"build": 0, "suite": 0, "dump": 0, "compileFixture": 0, "fixture": 0},
+      "errors": [],
+      "legacyPrompt": {"firefox": "", "native": ""},
+      "dependencies": "viaCatalog"
+    }
+  ],
+  "commonEvidence": {
+    "suite": "Tutti i test superati.",
+    "fixture": "Stesso sorgente e stesse asserzioni. Una VM Node per scenario con DOM, storage Firefox e porta nativa simulati. Verificate le richieste in uscita, non il contenuto fisico del disco.",
+    "order": ["fake", "local", "cloud", "saved-a"],
+    "restore": "Backup Firefox valido con saved-a selezionato. Prompt UI vuoto. Ad archivio nativo assente, una scrittura per destinazione con saved-a.",
+    "switch": "Fake inserisce Prova, il passaggio a Cloud lo cancella.",
+    "edits": "Creato Beta in coda, rinominato Alpha in Gamma mantenendo saved-a e spostandolo in fondo. Eliminato Gamma, selezione fake, resta Beta tra i personalizzati.",
+    "validSnapshots": {"firefox": 8, "native": 8, "pairwiseEqual": true, "prompt": "", "containsDraftText": false},
+    "preservedConfig": {"directory": "repo", "codexPath": "mock-cli", "model": "demo", "cloud": true, "environment": "test", "branch": "topic", "skipGitRepoCheck": true, "fake": false},
+    "missingSelection": {"selected": "fake", "uiPrompt": "Prova", "savedItem": "saved-a"},
+    "unknownSelection": {"input": "saved-unknown", "selected": "fake", "uiPrompt": "Prova", "savedItem": "saved-a"},
+    "legacyPrompt": "Caso separato con selected=saved-a e prompt=legacy-text. UI vuota in tutte le revisioni. Testo in uscita osservato senza imporre un esito. Solo 02 e 03 lo rimuovono rispetto alla baseline."
+  },
+  "dependencies": {
+    "source": "dump/js/dependencies.dump, dipendenze dirette dei moduli indicati sotto src/. ProfileCatalog assente dal dump di baseline, 01 e 02.",
+    "directProfiles": {
+      "extension.Main": ["extension.ChatLink", "extension.Profiles", "extension.UpdateTab", "shared.Protocol"],
+      "extension.Profiles": ["shared.Protocol"]
+    },
+    "viaCatalog": {
+      "extension.Main": ["extension.ChatLink", "extension.ProfileCatalog", "extension.UpdateTab", "shared.Protocol"],
+      "extension.ProfileCatalog": ["extension.Profiles", "shared.Protocol"],
+      "extension.Profiles": ["shared.Protocol"]
+    },
+    "projectExternAll": {"extension.Main": ["extension.Firefox"]},
+    "stdlib": "Esclusi i percorsi sotto std/, inclusi gli extern js/html. Esempi dal dump di Main: StdTypes.hx, js/Browser.hx, js/html/SelectElement.hx."
+  },
+  "fixtureDevelopment": "Prima della misura finale, su tutte le copie, compilazione fallita per js.lib.Console assente (1), poi test fallito su order (1) per Array esterno alla VM. Corretta solo la fixture con trace e decodifica del backup nella VM."
+}
