@@ -1,0 +1,36 @@
+{
+  "experiment": "003",
+  "title": "Contesto semantico Haxe e orientamento nel codice",
+  "base": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "baseBranch": "mvp/configurable-install",
+  "reviewBranch": "experiment/003-review",
+  "status": "prepare-context",
+  "hypothesis": "Un inventario mirato di dipendenze e riferimenti ricavato dal compilatore riduce il lavoro di scoperta e le omissioni senza prescrivere l'implementazione.",
+  "design": {
+    "constant": "Stesso checkout, contratto, direttive, strumenti Haxe disponibili, criteri di verifica e consegna. Sessioni nuove con stesso profilo/modello/effort ove verificabili. Nessuna visione dei risultati dell'altra variante.",
+    "variable": "Solo un supplemento fattuale di contesto Haxe, inserito nel prompt della variante assistita. La variante di controllo può usare Haxe autonomamente; non forzarla o impedirle di scoprirne gli strumenti.",
+    "measure": "Durata, token/modello/effort solo se osservati, tecniche di esplorazione effettivamente usate e riportate (autoreport, non telemetria), Δ codice e test, test/fixture comune, aderenza, regressioni ed eventuali semplificazioni. Includere il costo una tantum della preparazione della mappa e distinguere il costo marginale per task. Valutazione per run, mappatura rivelata dopo; un run per trattamento non è conclusivo.",
+    "limits": "Nessuna modifica o distribuzione sui rami di sviluppo; non creare nuovi strumenti permanenti per l'analisi."
+  },
+  "commonTask": "Rendi più chiara e testabile la logica della sidebar di AI-lab che decide la disponibilità dei comandi Avvia, Ricevi e Avvia automaticamente e i relativi motivi di blocco. Separa le decisioni dalla lettura/scrittura DOM, evitando condizioni inutilmente duplicate; ogni decisione deve avere un punto di definizione comprensibile. Scegli tu la struttura.\n\nMantieni invariato il comportamento osservabile, comprese le priorità dei messaggi e le differenze tra avvio manuale, ricezione e automazione. Non indebolire le protezioni per lock, task in corso o esito ignoto non confermato, notifica ChatGPT pendente, profili, bozze, origine e autorizzazione. Non confondere gli stati che oggi hanno significati distinti e non spostare nel browser la responsabilità dei controlli nativi. Nessuna nuova funzionalità, dipendenza, modifica al protocollo o alla versione.\n\nAggiungi test Haxe offline delle decisioni ed eventuali regressioni della sidebar, senza indebolire i test esistenti. Aggiungi solo informazioni di sviluppo utili in USAGE.md.",
+  "commonDelivery": "Rispetta AGENTS.md del checkout. Esegui haxe --version, node --version, haxe build.hxml, node build/test.js e git diff --check se disponibili; segnala esplicitamente controlli non eseguiti o falliti. Nessun Codex reale o dato utente nei test. In experiments/003/run-evidence.json registra sinteticamente versioni, comandi di esplorazione effettivamente usati (non ricostruire log mancanti), verifiche ed exit code, decisioni architetturali e limiti. Questo file è evidenza sperimentale, non documentazione dell'app. Commit e push solo sul ramo indicato, niente PR, merge, tag, release o distribuzione.",
+  "runs": [
+    {
+      "id": "lab-033-exp003-run-01",
+      "branch": "experiment/003-run-01",
+      "model": "",
+      "variant": "with-context"
+    },
+    {
+      "id": "lab-034-exp003-run-02",
+      "branch": "experiment/003-run-02",
+      "model": "",
+      "variant": "control"
+    }
+  ],
+  "preparation": {
+    "id": "lab-032-exp003-context",
+    "output": "experiments/003/context.json",
+    "scope": "Fatti e provenienza: dipendenze dirette tra moduli del progetto e riferimenti semanticamente risolti alle decisioni della sidebar; nessun suggerimento architetturale, nessuna modifica applicativa."
+  }
+}
