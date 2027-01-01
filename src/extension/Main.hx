@@ -26,9 +26,7 @@ class Main {
     static var port:Null<NativePort>;
     static var connected = false;
     static var current:Null<Response>;
-    static var profiles = Profiles.defaults();
-    static var saved:Array<Profile> = [];
-    static var selected = "fake";
+    static final catalog = new ProfileCatalog();
     static var diagnosticId = 0;
     static var diagnosing = false;
     static var pendingDiagnosticId = 0;
@@ -131,10 +129,10 @@ class Main {
         FirefoxStorage.get("profiles").then(function(value) {
             var data:Dynamic = Reflect.field(value, "profiles");
             if (data != null && Std.isOfType(Reflect.field(data, "items"), Array)) {
-                saved = Reflect.field(data, "items");
+                var previous = catalog.current();
+                var restored = catalog.restore(data);
                 rebuildProfiles();
-                var previous:String = Reflect.field(data, "selected");
-                if (findProfile(previous) != null) applyProfile(previous);
+                if (restored != null) displayProfile(restored, previous);
             }
             profilesReady = true;
             requestDiskProfiles();
@@ -173,9 +171,10 @@ class Main {
             return;
         }
         if (response.profiles != null) {
-            saved = response.profiles.items;
+            var previous = catalog.current();
+            var restored = catalog.restore(response.profiles);
             rebuildProfiles();
-            applyProfile(response.profiles.selected);
+            displayProfile(restored, previous);
         }
         // On first use, migrate the existing Firefox backup to the stable native archive.
         diskProfilesReady = true;
@@ -184,9 +183,8 @@ class Main {
     }
 
     static function rebuildProfiles():Void {
-        profiles = Profiles.defaults().concat(saved);
         select().textContent = "";
-        for (profile in profiles) {
+        for (profile in catalog.list()) {
             var option = Browser.document.createOptionElement();
             option.value = profile.id;
             option.textContent = profile.name;
@@ -194,20 +192,18 @@ class Main {
         }
     }
 
-    static function findProfile(id:String):Null<Profile> {
-        for (profile in profiles) if (profile.id == id) return profile;
-        return null;
+    static function applyProfile(id:String):Void {
+        var previous = catalog.current();
+        displayProfile(catalog.select(id), previous);
     }
 
-    static function applyProfile(id:String):Void {
+    static function displayProfile(profile:Null<Profile>, previousProfile:Null<Profile>):Void {
         setAssignmentId(null);
-        var profile = findProfile(id);
         if (profile == null) return;
-        var previousProfile = findProfile(selected);
+        var id = profile.id;
         if (previousProfile != null && previousProfile.config.fake == true && profile.config.fake != true && area("prompt").value == "Prova") {
             area("prompt").value = "";
         }
-        selected = id;
         select().value = id;
         var config = profile.config;
         input("directory").value = config.directory;
@@ -231,7 +227,7 @@ class Main {
 
     static function persistProfiles():Void {
         if (!profilesReady) return;
-        var data = {items:saved, selected:selected};
+        var data = catalog.snapshot();
         FirefoxStorage.set({profiles:data}).catchError(function(_) {
             text("profileStatus", "Backup Firefox non disponibile.");
             return null;
@@ -240,25 +236,24 @@ class Main {
     }
 
     static function saveProfile():Void {
-        var currentProfile = findProfile(selected);
+        var currentProfile = catalog.current();
+        var selected = currentProfile.id;
         var custom = StringTools.startsWith(selected, "saved-");
         var name = Browser.window.prompt("Nome del profilo", custom ? currentProfile.name : "");
         if (name == null || StringTools.trim(name) == "") return;
-        var config = readConfig();
-        config.prompt = ""; // Profiles contain only configuration, not conversation text.
         var id = custom ? selected : "saved-" + Date.now().getTime();
-        saved = saved.filter(function(profile) return profile.id != id);
-        saved.push({id:id, name:StringTools.trim(name), config:config});
+        catalog.save(id, name, readConfig());
         rebuildProfiles();
-        applyProfile(id);
+        displayProfile(catalog.current(), currentProfile);
     }
 
     static function deleteProfile():Void {
-        if (!StringTools.startsWith(selected, "saved-")) return;
+        var previous = catalog.current();
+        if (!StringTools.startsWith(previous.id, "saved-")) return;
         if (!Browser.window.confirm("Eliminare questo profilo salvato?")) return;
-        saved = saved.filter(function(profile) return profile.id != selected);
+        catalog.delete();
         rebuildProfiles();
-        applyProfile("fake");
+        displayProfile(catalog.current(), previous);
     }
 
     static function resetBranches(name:String):Void {
@@ -323,7 +318,7 @@ class Main {
     }
 
     static function readConfig():TaskConfig {
-        var profile = findProfile(selected);
+        var profile = catalog.current();
         return {
             directory:input("directory").value,
             prompt:area("prompt").value,

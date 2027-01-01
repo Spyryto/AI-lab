@@ -117,6 +117,8 @@ Dopo un'interruzione, solo dopo aver verificato che il task non sia più attivo:
 
 ## Sviluppo
 
+`src/extension/ProfileCatalog.hx` gestisce i profili in memoria e usa i predefiniti di `Profiles`. La sidebar coordina interfaccia e persistenza. La suite offline indicata sotto include `ProfileCatalogTest` e `SidebarInboxTest`.
+
 Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node build/test.js`, `node build/package.js`. Nessun account Codex richiesto per i test.
 
 I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella di installazione attiva.

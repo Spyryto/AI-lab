@@ -50,6 +50,7 @@ class TestMain {
         testProfiles();
         testBranches();
         ChatComposerTest.run(check);
+        ProfileCatalogTest.run(check);
         SidebarInboxTest.run(check);
         UpdateTabTest.run(check);
         runSuccess();

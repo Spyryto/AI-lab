@@ -32,7 +32,9 @@ class SidebarInboxTest {
         var consent = false;
         var window = {
             location:{hash:""},
+            prompt:function(_, name:String) return "Modificato",
             confirm:function(message:String) {
+                if (message.indexOf("Eliminare questo profilo") >= 0) return true;
                 if (message.indexOf("Scartare") >= 0) return consent;
                 if (message.indexOf("non è più attivo") >= 0) return true;
                 check(message.indexOf("origin") >= 0 && message.indexOf("token") >= 0, "consenso esplicito");
@@ -75,6 +77,11 @@ class SidebarInboxTest {
         var tab = {id:7, url:"https://chatgpt.com/c/original", title:"Test"};
         var outcome = "busy";
         var attempts = 0;
+        var config = extension.Profiles.defaults()[1].config;
+        config.directory = "backup";
+        var backup:shared.Protocol.ProfileData = {
+            items:[{id:"saved-old", name:"Originale", config:config}], selected:"saved-old"
+        };
         var browser = {
             runtime:{connectNative:function(_) return port},
             tabs:{
@@ -87,11 +94,15 @@ class SidebarInboxTest {
                 }
             },
             storage:{local:{
-                get:function(_) return resolved({}),
-                set:function(_) return js.lib.Promise.resolve(true)
+                get:function(_) return resolved({profiles:backup}),
+                set:function(value:Dynamic) {
+                    if (value.profiles != null) backup = value.profiles;
+                    return js.lib.Promise.resolve(true);
+                }
             }}
         };
-        var context = {window:window, browser:browser, setInterval:function(_, _) return 0};
+        // Il backup deve superare instanceof Array anche nel contesto isolato della sidebar.
+        var context = {Array:js.Syntax.code("Array"), window:window, browser:browser, setInterval:function(_, _) return 0};
         var source = Fs.readFileSync("build/sidebar.js", "utf8");
         js.Syntax.code("require('node:vm').runInNewContext({0}, {1})", source, context);
 
@@ -115,6 +126,20 @@ class SidebarInboxTest {
         }
         state(false);
         reply({kind:"profiles", message:""});
+        var migration = messages[messages.length - 1];
+        check(migration.kind == SaveProfiles && migration.profiles.selected == "saved-old" &&
+            field("directory").value == "backup" && field("prompt").value == "", "migrazione backup Firefox");
+        field("prompt").value = "privato";
+        field("saveProfile").onclick(null);
+        var update = messages[messages.length - 1];
+        check(update.kind == SaveProfiles && update.profiles.items.length == 1 &&
+            update.profiles.items[0].name == "Modificato" && update.profiles.items[0].id == "saved-old" &&
+            update.profiles.items[0].config.prompt == "" && backup.items[0].config.prompt == "" &&
+            field("prompt").value == "privato", "modifica senza persistere il prompt");
+        field("prompt").value = "";
+        field("deleteProfile").onclick(null);
+        check(backup.items.length == 0 && backup.selected == "fake" && field("profile").value == "fake" &&
+            field("prompt").value == "Prova", "eliminazione e ritorno al profilo fake");
         field("checkUpdate").onclick(null);
         check(messages[messages.length - 1].kind == CheckUpdate && field("prepareUpdate").hidden,
             "controllo senza download");
