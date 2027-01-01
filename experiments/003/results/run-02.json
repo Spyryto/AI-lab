@@ -1,0 +1,81 @@
+{
+  "run": "02",
+  "assignmentId": "lab-034-exp003-run-02",
+  "branch": "experiment/003-run-02",
+  "base": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "commit": "ef4d4ac3220856e10c5e2751ffa9e8d56648a268",
+  "taskId": "cd3ea062-4ebf-4fd6-b0a7-d77d62073592",
+  "threadId": "6b38100f-ee64-83ed-a491-31c178992050",
+  "durationSeconds": 245,
+  "runnerStatus": "completed",
+  "commitVerified": true,
+  "commitMessage": "Separa le decisioni della sidebar dal DOM e verifica le priorità offline",
+  "changes": [
+    {
+      "path": "USAGE.md",
+      "additions": 2,
+      "deletions": 0
+    },
+    {
+      "path": "experiments/003/run-evidence.json",
+      "additions": 100,
+      "deletions": 0
+    },
+    {
+      "path": "src/extension/Main.hx",
+      "additions": 25,
+      "deletions": 59
+    },
+    {
+      "path": "src/extension/SidebarDecisions.hx",
+      "additions": 118,
+      "deletions": 0
+    },
+    {
+      "path": "test/SidebarDecisionsTest.hx",
+      "additions": 108,
+      "deletions": 0
+    },
+    {
+      "path": "test/SidebarInboxTest.hx",
+      "additions": 4,
+      "deletions": 0
+    },
+    {
+      "path": "test/TestMain.hx",
+      "additions": 1,
+      "deletions": 0
+    }
+  ],
+  "evidence": {
+    "path": "experiments/003/run-evidence.json",
+    "blob": "cb93b89cab0c06e3f7a4b542ebe007f7e769c811",
+    "versions": {
+      "haxe": "4.3.7",
+      "node": "v24.22.3"
+    },
+    "testReported": [
+      {
+        "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe build.hxml",
+        "exitCode": 0
+      },
+      {
+        "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe build.hxml",
+        "exitCode": 0
+      },
+      {
+        "command": "node build/test.js",
+        "exitCode": 0
+      },
+      {
+        "command": "git diff --check",
+        "exitCode": 0
+      }
+    ],
+    "evidenceStatus": "self-reported, independent verification pending"
+  },
+  "model": null,
+  "effort": null,
+  "tokenUsage": null,
+  "evaluation": "pending comparison"
+}
