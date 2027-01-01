@@ -121,6 +121,8 @@ Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node bui
 
 I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella di installazione attiva.
 
+`extension.Profiles` gestisce in memoria i profili, la selezione e la conversione da e verso `ProfileData`. `extension.Main` coordina interfaccia, backup Firefox e archivio nativo. Per verificare la logica isolata e le regressioni della sidebar esegui `haxe build.hxml` e poi `node build/test.js` offline.
+
 ## Distribuzione
 
 La CI carica solo `build/package/` e GitHub lo comprime una volta. Il packager genera separatamente `build/release/ai-lab-windows-0.1.14.zip` e `ai-lab-windows-0.1.14.zip.sha256`. Per verificare lo ZIP della release prima di estrarlo, confronta il primo campo del file SHA-256 con il risultato di `Get-FileHash .\ai-lab-windows-0.1.14.zip -Algorithm SHA256` in PowerShell. Il checksum riguarda esclusivamente lo ZIP della release.

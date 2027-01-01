@@ -1,9 +1,16 @@
 import runner.Node.Fs;
+import shared.Protocol.ProfileData;
 import shared.Protocol.Request;
 import shared.Protocol.RequestKind;
 
 class SidebarInboxTest {
     public static function run(check:(Bool, String)->Void):Void {
+        runSidebar(check);
+        runSidebar(check, true);
+        runSidebar(check, true, true);
+    }
+
+    static function runSidebar(check:(Bool, String)->Void, withBackup:Bool = false, withArchive:Bool = false):Void {
         // Run the packaged sidebar code with a synchronous Firefox fixture and a manual clock.
         var fields = new Map<String, Dynamic>();
         function field(id:String):Dynamic {
@@ -30,9 +37,15 @@ class SidebarInboxTest {
             callback();
         }
         var consent = false;
+        var profileName:Null<String> = null;
         var window = {
             location:{hash:""},
+            prompt:function(_, initial:String) {
+                check(initial == "Firefox", "nome del profilo da modificare");
+                return profileName;
+            },
             confirm:function(message:String) {
+                if (message.indexOf("Eliminare") >= 0) return consent;
                 if (message.indexOf("Scartare") >= 0) return consent;
                 if (message.indexOf("non è più attivo") >= 0) return true;
                 check(message.indexOf("origin") >= 0 && message.indexOf("token") >= 0, "consenso esplicito");
@@ -63,11 +76,22 @@ class SidebarInboxTest {
             }
         };
         var messages:Array<Request> = [];
+        var writes:Array<String> = [];
+        var backup:ProfileData = {
+            selected:"saved-7",
+            items:[{id:"saved-7", name:"Firefox", config:{
+                directory:"repo", prompt:"", codexPath:"cli", model:"old", cloud:true,
+                environment:"env", branch:"topic", skipGitRepoCheck:true
+            }}]
+        };
         var reply:Dynamic->Void = null;
         var port = {
             onMessage:{addListener:function(callback) reply = callback},
             onDisconnect:{addListener:function(_) {}},
-            postMessage:function(request:Request) messages.push(request)
+            postMessage:function(request:Request) {
+                if (request.kind == SaveProfiles) writes.push("native");
+                messages.push(request);
+            }
         };
         function resolved(value:Dynamic):Dynamic {
             return {then:function(callback:Dynamic, _) callback(value)};
@@ -87,13 +111,23 @@ class SidebarInboxTest {
                 }
             },
             storage:{local:{
-                get:function(_) return resolved({}),
-                set:function(_) return js.lib.Promise.resolve(true)
+                get:function(key:String) return resolved(withBackup && key == "profiles" ? {profiles:backup} : {}),
+                set:function(value:Dynamic) {
+                    if (value.profiles != null) {
+                        writes.push("firefox");
+                        backup = value.profiles;
+                    }
+                    return js.lib.Promise.resolve(true);
+                }
             }}
         };
         var context = {window:window, browser:browser, setInterval:function(_, _) return 0};
         var source = Fs.readFileSync("build/sidebar.js", "utf8");
-        js.Syntax.code("require('node:vm').runInNewContext({0}, {1})", source, context);
+        var vm = js.Syntax.code("require('node:vm')");
+        vm.createContext(context);
+        // Firefox returns arrays in the sidebar's realm, where Haxe checks instanceof Array.
+        if (withBackup) backup = vm.runInContext("(" + haxe.Json.stringify(backup) + ")", context);
+        vm.runInContext(source, context);
 
         function state(locked:Bool, ?task:Dynamic) {
             reply({kind:"state", locked:locked, canCancel:task != null, task:task, message:""});
@@ -114,6 +148,47 @@ class SidebarInboxTest {
             field("autoStart").onchange(null);
         }
         state(false);
+        if (withBackup) {
+            check(writes.length == 0 && field("profile").value == "saved-7" &&
+                field("branch").value == "topic" && field("skipGitRepoCheck").checked &&
+                field("prompt").value == "", "ripristino Firefox prima della risposta nativa");
+            function lastSave():ProfileData {
+                var request = messages[messages.length - 1];
+                check(request.kind == SaveProfiles && haxe.Json.stringify(request.profiles) == haxe.Json.stringify(backup),
+                    "stessi dati in Firefox e nel salvataggio nativo");
+                return request.profiles;
+            }
+            if (withArchive) {
+                reply({kind:"profiles", message:"", profiles:{items:[], selected:"local"}});
+                check(field("profile").value == "local" && field("branch").value == "" &&
+                    lastSave().items.length == 0 && backup.selected == "local" &&
+                    writes.join(",") == "firefox,firefox,native", "archivio nativo prioritario e ordine delle scritture");
+                return;
+            }
+            reply({kind:"profiles", message:""});
+            check(lastSave().selected == "saved-7" && backup.items[0].config.branch == "topic" &&
+                writes.join(",") == "firefox,native", "migrazione iniziale da Firefox");
+            field("saveProfile").onclick(null);
+            field("deleteProfile").onclick(null);
+            check(writes.length == 2 && field("profile").value == "saved-7", "annullamento senza scritture");
+            enable();
+            field("prompt").value = "bozza";
+            field("model").value = "new";
+            profileName = "  Modificato ";
+            field("saveProfile").onclick(null);
+            var edited = lastSave();
+            check(edited.selected == "saved-7" && edited.items.length == 1 && edited.items[0].id == "saved-7" &&
+                edited.items[0].name == "Modificato" && edited.items[0].config.model == "new" &&
+                edited.items[0].config.prompt == "" && field("prompt").value == "bozza" &&
+                tick == null && !field("autoReceive").checked, "modifica senza prompt e reset ricezione");
+            consent = true;
+            field("prompt").value = "";
+            field("deleteProfile").onclick(null);
+            check(lastSave().selected == "fake" && backup.items.length == 0 && field("profile").value == "fake" &&
+                field("prompt").value == "Prova" && field("branch").value == "" && !field("skipGitRepoCheck").checked &&
+                field("deleteProfile").hidden && field("realSettings").hidden, "eliminazione e reset su Fake");
+            return;
+        }
         reply({kind:"profiles", message:""});
         field("checkUpdate").onclick(null);
         check(messages[messages.length - 1].kind == CheckUpdate && field("prepareUpdate").hidden,

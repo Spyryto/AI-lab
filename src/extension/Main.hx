@@ -11,7 +11,8 @@ import extension.Firefox.FirefoxRuntime;
 import extension.Firefox.FirefoxStorage;
 import extension.Firefox.FirefoxTabs;
 import extension.Firefox.NativePort;
-import shared.Protocol.Profile;
+import extension.Profiles.ProfileSelection;
+import shared.Protocol.ProfileData;
 import shared.Protocol.RemoteBranch;
 import shared.Protocol.Request;
 import shared.Protocol.RequestKind;
@@ -26,9 +27,7 @@ class Main {
     static var port:Null<NativePort>;
     static var connected = false;
     static var current:Null<Response>;
-    static var profiles = Profiles.defaults();
-    static var saved:Array<Profile> = [];
-    static var selected = "fake";
+    static final profiles = new Profiles();
     static var diagnosticId = 0;
     static var diagnosing = false;
     static var pendingDiagnosticId = 0;
@@ -98,7 +97,7 @@ class Main {
             button("importTask").onclick = function(_) importTask();
             button("copyResult").onclick = function(_) copyResult();
             area("taskJson").oninput = function(_) controls();
-            select().onchange = function(_) applyProfile(select().value);
+            select().onchange = function(_) applyProfile(profiles.select(select().value));
             button("cancel").onclick = function(_) {
                 disarm();
                 if (Browser.window.confirm("Interrompere il processo Codex locale? Il task Cloud potrebbe continuare.")) send({kind:RequestKind.Cancel});
@@ -127,14 +126,13 @@ class Main {
 
     static function loadProfiles():Void {
         rebuildProfiles();
-        applyProfile("fake");
+        applyProfile(profiles.selectFake());
         FirefoxStorage.get("profiles").then(function(value) {
-            var data:Dynamic = Reflect.field(value, "profiles");
-            if (data != null && Std.isOfType(Reflect.field(data, "items"), Array)) {
-                saved = Reflect.field(data, "items");
+            var data:ProfileData = Reflect.field(value, "profiles");
+            if (data != null && Std.isOfType(data.items, Array)) {
+                var selection = profiles.restore(data);
                 rebuildProfiles();
-                var previous:String = Reflect.field(data, "selected");
-                if (findProfile(previous) != null) applyProfile(previous);
+                if (selection != null) applyProfile(selection);
             }
             profilesReady = true;
             requestDiskProfiles();
@@ -173,9 +171,9 @@ class Main {
             return;
         }
         if (response.profiles != null) {
-            saved = response.profiles.items;
+            var selection = profiles.restore(response.profiles);
             rebuildProfiles();
-            applyProfile(response.profiles.selected);
+            applyProfile(selection);
         }
         // On first use, migrate the existing Firefox backup to the stable native archive.
         diskProfilesReady = true;
@@ -184,9 +182,8 @@ class Main {
     }
 
     static function rebuildProfiles():Void {
-        profiles = Profiles.defaults().concat(saved);
         select().textContent = "";
-        for (profile in profiles) {
+        for (profile in profiles.all()) {
             var option = Browser.document.createOptionElement();
             option.value = profile.id;
             option.textContent = profile.name;
@@ -194,21 +191,14 @@ class Main {
         }
     }
 
-    static function findProfile(id:String):Null<Profile> {
-        for (profile in profiles) if (profile.id == id) return profile;
-        return null;
-    }
-
-    static function applyProfile(id:String):Void {
+    static function applyProfile(selection:Null<ProfileSelection>):Void {
         setAssignmentId(null);
-        var profile = findProfile(id);
-        if (profile == null) return;
-        var previousProfile = findProfile(selected);
-        if (previousProfile != null && previousProfile.config.fake == true && profile.config.fake != true && area("prompt").value == "Prova") {
+        if (selection == null) return;
+        var profile = selection.profile;
+        if (selection.wasFake && profile.config.fake != true && area("prompt").value == "Prova") {
             area("prompt").value = "";
         }
-        selected = id;
-        select().value = id;
+        select().value = profile.id;
         var config = profile.config;
         input("directory").value = config.directory;
         input("codexPath").value = config.codexPath;
@@ -219,7 +209,7 @@ class Main {
         resetBranches(config.branch == null ? "" : config.branch);
         element("realSettings").hidden = config.fake == true;
         element("fakeNote").hidden = config.fake != true;
-        button("deleteProfile").hidden = !StringTools.startsWith(id, "saved-");
+        button("deleteProfile").hidden = !profiles.isCustom();
         button("saveProfile").hidden = config.fake == true;
         if (area("prompt").value == "" && config.fake == true) area("prompt").value = "Prova";
         resetInbox();
@@ -231,7 +221,7 @@ class Main {
 
     static function persistProfiles():Void {
         if (!profilesReady) return;
-        var data = {items:saved, selected:selected};
+        var data = profiles.data();
         FirefoxStorage.set({profiles:data}).catchError(function(_) {
             text("profileStatus", "Backup Firefox non disponibile.");
             return null;
@@ -240,25 +230,20 @@ class Main {
     }
 
     static function saveProfile():Void {
-        var currentProfile = findProfile(selected);
-        var custom = StringTools.startsWith(selected, "saved-");
-        var name = Browser.window.prompt("Nome del profilo", custom ? currentProfile.name : "");
-        if (name == null || StringTools.trim(name) == "") return;
-        var config = readConfig();
-        config.prompt = ""; // Profiles contain only configuration, not conversation text.
-        var id = custom ? selected : "saved-" + Date.now().getTime();
-        saved = saved.filter(function(profile) return profile.id != id);
-        saved.push({id:id, name:StringTools.trim(name), config:config});
+        var name = Browser.window.prompt("Nome del profilo", profiles.isCustom() ? profiles.current().name : "");
+        if (name == null) return;
+        var selection = profiles.save(name, readConfig(), Date.now().getTime());
+        if (selection == null) return;
         rebuildProfiles();
-        applyProfile(id);
+        applyProfile(selection);
     }
 
     static function deleteProfile():Void {
-        if (!StringTools.startsWith(selected, "saved-")) return;
+        if (!profiles.isCustom()) return;
         if (!Browser.window.confirm("Eliminare questo profilo salvato?")) return;
-        saved = saved.filter(function(profile) return profile.id != selected);
+        var selection = profiles.deleteCurrent();
         rebuildProfiles();
-        applyProfile("fake");
+        applyProfile(selection);
     }
 
     static function resetBranches(name:String):Void {
@@ -323,7 +308,7 @@ class Main {
     }
 
     static function readConfig():TaskConfig {
-        var profile = findProfile(selected);
+        var profile = profiles.current();
         return {
             directory:input("directory").value,
             prompt:area("prompt").value,

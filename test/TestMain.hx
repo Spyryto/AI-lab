@@ -48,6 +48,7 @@ class TestMain {
         check(report.codex.level == "ok" && report.repository.level == "ok", "diagnostica profilo Fake automatica");
         testChat();
         testProfiles();
+        ProfilesTest.run(check);
         testBranches();
         ChatComposerTest.run(check);
         SidebarInboxTest.run(check);
