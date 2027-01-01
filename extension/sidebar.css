@@ -10,6 +10,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; padding: 14px; background: var(--background); }
+body.updating { max-width: 46rem; margin: 5vh auto; }
+#updateStatus { overflow-wrap: anywhere; }
 header { margin-bottom: 14px; }
 h1 { margin: 0 0 5px; font-size: 23px; letter-spacing: -0.5px; }
 h2 { font-size: 15px; margin: 0; }
@@ -48,9 +50,13 @@ select {
 .checks dt { font-weight: 600; margin-top: 9px; }
 .checks dd { margin: 1px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .checks dd::before { content: '●'; margin-right: 6px; }
-.checks dd[data-level="ok"] { color: light-dark(#176a5d, #70d7bd); }
-.checks dd[data-level="warn"] { color: light-dark(#895308, #ffcb82); }
-.checks dd[data-level="error"] { color: light-dark(#a32727, #ff9999); }
+:root [data-level="ok"] { color: light-dark(#176a5d, #70d7bd); }
+:root [data-level="warn"] { color: light-dark(#895308, #ffcb82); }
+:root [data-level="error"] { color: light-dark(#a32727, #ff9999); }
+:root [data-level="idle"] { color: var(--muted); }
+:root [data-level="active"] { color: light-dark(#155ca6, #89c5ff); }
+#autoStartStatus, #inboxStatus { font-size: 12px; overflow-wrap: anywhere; }
+#chatDismiss { margin-top: 6px; font-size: 12px; }
 .note, .warning { font-size: 12px; padding: 8px; border-radius: 5px; background: var(--background); }
 .warning { border: 1px solid light-dark(#d5a45d, #a2773c); }
 .warning p { margin: 0 0 8px; }

@@ -50,8 +50,8 @@ class TaskRunner {
         };
         store.acquire(task.id);
         try {
+            store.requireKnownStatus();
             if (automatic) {
-                store.requireKnownStatus();
                 if (config.assignmentId == null || originKey == null || config.fake == true)
                     throw "Manca un incarico verificato.";
             }
@@ -102,9 +102,9 @@ class TaskRunner {
         child.kill("SIGTERM");
     }
 
-    public function acknowledge():Void {
+    public function acknowledge(?taskId:String):Void {
         if (active != null) throw "Task ancora attivo.";
-        store.acknowledgeUnknown();
+        store.acknowledgeUnknown(taskId);
         onChange(snapshot());
     }
 

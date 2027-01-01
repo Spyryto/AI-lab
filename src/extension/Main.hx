@@ -18,8 +18,11 @@ import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
 import shared.Protocol.TaskConfig;
 import shared.Protocol.TaskStatus;
+import shared.Protocol.TaskSafety;
 
 class Main {
+    static var offer:Null<shared.Protocol.UpdateOffer>;
+    static var updating = false;
     static var port:Null<NativePort>;
     static var connected = false;
     static var current:Null<Response>;
@@ -54,13 +57,23 @@ class Main {
 
     static function main():Void {
         Browser.document.addEventListener("DOMContentLoaded", function(_) {
+            if (Browser.window.location.hash.indexOf("#update-") == 0) {
+                new UpdateTab(Browser.window.location.hash.substr(1));
+                return;
+            }
             button("connect").onclick = function(_) connect();
             button("start").onclick = function(_) start();
             button("refresh").onclick = function(_) send({kind:RequestKind.Status});
             button("checkUpdate").onclick = function(_) {
-                text("updateStatus", port == null ? "Connetti il runner." : "Verifica in corso…");
+                offer = null;
+                button("prepareUpdate").hidden = true;
+                text("updateVersions", "");
+                button("checkUpdate").disabled = port != null;
+                feedback("updateStatus", port == null ? "Connetti il runner." : "Verifica in corso…",
+                    port == null ? "warn" : "active");
                 send({kind:RequestKind.CheckUpdate});
             };
+            button("prepareUpdate").onclick = function(_) prepareUpdate();
             button("verify").onclick = function(_) diagnose();
             button("chatTune").onclick = function(_) checkPage(true);
             button("saveProfile").onclick = function(_) saveProfile();
@@ -92,7 +105,7 @@ class Main {
             };
             button("acknowledge").onclick = function(_) {
                 if (Browser.window.confirm("Confermi che il task precedente non è più attivo? Questo libera il blocco, ma non termina Codex.")) {
-                    send({kind:RequestKind.Acknowledge});
+                    send({kind:RequestKind.Acknowledge, taskId:current.task.id});
                 }
             };
             for (id in ["directory", "codexPath", "model", "cloud", "environment", "skipGitRepoCheck"]) {
@@ -343,7 +356,7 @@ class Main {
         input("autoReceive").checked = enabled;
         if (automaticRequest) discardReply = true;
         if (enabled) inboxTimer = Browser.window.setInterval(function() {
-            if (inboxTimer != null && !chat.busy) requestAssignment(true);
+            if (inboxTimer != null) requestAssignment(true);
         }, 15000);
         controls();
     }
@@ -354,12 +367,11 @@ class Main {
         armedOrigin = null;
         input("autoStart").checked = false;
         chat.setAutoStart(false);
-        text("autoStartStatus", "");
     }
 
     static function knownIdle(response:Response):Bool {
         return response != null && response.locked == false && response.canCancel == false &&
-            (response.task == null || [TaskStatus.Succeeded, TaskStatus.Failed, TaskStatus.Interrupted].contains(response.task.status));
+            (response.task == null || TaskSafety.inactive(response.task));
     }
 
     static function changeAutoStart():Void {
@@ -371,26 +383,25 @@ class Main {
         }
         autoStart = true;
         chat.setAutoStart(true);
-        text("autoStartStatus", "Verifica dell’incarico iniziale…");
         requestAssignment(true);
     }
 
     static function requestAssignment(automatic:Bool = false):Void {
         var config = readConfig();
-        if (!canReceive(config) || (!automatic && hasJsonDraft())) return;
+        if ((automatic && chat.pending) || !canReceive(config) || (!automatic && hasJsonDraft())) return;
         automaticRequest = automatic;
         discardReply = false;
         inboxTimedOut = false;
         pendingConfig = Json.stringify(config);
         var id = ++inboxRequestId;
-        if (!automatic) text("inboxStatus", "Lettura di origin/runner-inbox…");
+        if (!automatic) inboxNotice("");
         controls();
         send({kind:RequestKind.Receive, config:config, requestId:id});
         Browser.window.setTimeout(function() {
             if (pendingConfig != null && id == inboxRequestId && !discardReply) {
                 // A UI timeout does not cancel the native fetch. Keep the slot until reply/disconnect.
                 inboxTimedOut = true;
-                text("inboxStatus", "Runner in ritardo. Attendi la risposta o ricarica la sidebar.");
+                inboxNotice("Attendi la risposta o ricarica la sidebar.", "warn");
                 controls();
             }
         }, 20000);
@@ -401,19 +412,24 @@ class Main {
         var unchanged = pendingConfig == Json.stringify(readConfig());
         pendingConfig = null;
         var task = response.assignment;
+        // Leave the ID unseen so the next poll can validate it again after delivery.
+        if (automaticRequest && chat.pending) {
+            controls();
+            return;
+        }
         if (autoStart && automaticRequest && !discardReply) {
             if (!runnerIdle() || !knownIdle(current) || !knownIdle(response) || inboxTimedOut ||
                 response.message != "" || task == null || response.originKey == null || response.alreadyStarted == null ||
                 (armedOrigin != null && armedOrigin != response.originKey)) {
                 disarm();
-                inboxNotice("Avvio automatico sospeso. " + response.message);
+                inboxNotice("Avvio automatico sospeso. " + (response.message != "" ? response.message :
+                    inboxTimedOut ? "Runner in ritardo." : "Verifica stato, origine e incarico."), "warn");
                 return;
             }
             if (armedOrigin == null || response.alreadyStarted == true) {
                 // Establish the baseline even when this ID has already been imported.
                 armedOrigin = response.originKey;
                 receivedIds.set(assignmentKey(task.id), true);
-                text("autoStartStatus", "Avvio automatico attivo per i nuovi ID.");
                 inboxNotice("ID escluso dall’avvio automatico: " + task.id);
                 controls();
                 return;
@@ -424,16 +440,16 @@ class Main {
             return;
         }
         if (inboxTimedOut) {
-            inboxNotice("Risposta tardiva ignorata. Puoi riprovare.");
+            inboxNotice("Risposta tardiva ignorata. Puoi riprovare.", "warn");
         } else if (response.message != "" || task == null) {
-            inboxNotice(response.message == "" ? "Incarico mancante." : response.message);
+            inboxNotice(response.message == "" ? "Incarico mancante." : response.message, "error");
         } else if (automaticRequest && receivedIds.exists(assignmentKey(task.id))) {
             inboxNotice("Nessun nuovo incarico.");
-        } else if (automaticRequest && (draft || !unchanged || hasJsonDraft() || chat.busy)) {
+        } else if (automaticRequest && (draft || !unchanged || hasJsonDraft())) {
             if (autoStart) receivedIds.set(assignmentKey(task.id), true);
-            inboxNotice("Nuovo incarico disponibile (" + task.id + "). Premi Ricevi incarico per sostituire i campi.");
+            inboxNotice("Nuovo incarico disponibile (" + task.id + "). Premi Ricevi incarico per sostituire i campi.", "warn");
         } else if (!unchanged || hasJsonDraft()) {
-            text("inboxStatus", "Campi modificati durante la ricezione. Riprova.");
+            inboxNotice("Campi modificati durante la ricezione. Riprova.", "warn");
         } else {
             area("prompt").value = task.prompt;
             input("model").value = task.model;
@@ -443,18 +459,18 @@ class Main {
             draft = true;
             settingsChanged();
             if (automaticRequest && autoStart) {
-                text("inboxStatus", "Avvio automatico richiesto per " + task.id);
+                inboxNotice("");
                 start(true);
             } else {
-                text("inboxStatus", "Controlla l’incarico prima di premere Avvia.");
+                inboxNotice("Incarico ricevuto. Controllalo prima di avviare.", "ok");
             }
         }
         controls();
     }
 
-    static function inboxNotice(message:String):Void {
+    static function inboxNotice(message:String, level:String = "idle"):Void {
         // Avoid announcing the same polling result every 15 seconds in the live region.
-        if (element("inboxStatus").textContent != message) text("inboxStatus", message);
+        feedback("inboxStatus", message, level);
     }
 
     static function assignmentKey(id:String):String {
@@ -499,7 +515,7 @@ class Main {
 
     static function connect():Void {
         if (port != null) return;
-        check("runner", "idle", "Connessione in corso…");
+        check("runner", "active", "Connessione in corso…");
         try {
             port = FirefoxRuntime.connectNative("ai_lab_runner");
             port.onMessage.addListener(render);
@@ -512,21 +528,46 @@ class Main {
         }
     }
 
+    static function prepareUpdate():Void {
+        if (updating || offer == null) return;
+        if (!connected || startPending || !knownIdle(current) || chat.pending || chat.busy) {
+            feedback("updateStatus", "Verifica il runner, termina i task e gestisci le notifiche pendenti.", "warn");
+            return;
+        }
+        // Keep this sidebar idle until its own update tab disconnects or closes it.
+        updating = true;
+        resetInbox();
+        chat.suspend();
+        Browser.document.body.setAttribute("inert", "");
+        feedback("updateStatus", "Continua nella scheda di aggiornamento. Chiudila per annullare prima di installare.", "active");
+        UpdateTab.open(offer, function(message) {
+            updating = false;
+            Browser.document.body.removeAttribute("inert");
+            offer = null;
+            button("prepareUpdate").hidden = true;
+            feedback("updateStatus", message, "warn");
+        });
+    }
+
     static function disconnected(previous:NativePort):Void {
+        offer = null;
+        button("checkUpdate").disabled = false;
+        button("prepareUpdate").hidden = true;
+        feedback("updateStatus", "Runner disconnesso. Riconnetti e ripeti il controllo.", "error");
         setAutoReceive(false);
         port = null;
         connected = false;
         startPending = false;
         diagnosing = false;
         diskProfilesRequested = diskProfilesLoading = diskProfilesReady = false;
-        if (pendingConfig != null) text("inboxStatus", "Ricezione interrotta.");
+        if (pendingConfig != null) inboxNotice("Ricezione interrotta.", "warn");
         pendingConfig = null;
         branchesLoading = false;
         diagnosticId++;
-        check("runner", "error", previous.error == null ? "Host disconnesso" : previous.error.message);
+        check("runner", previous.error == null ? "idle" : "error", previous.error == null ? "Host disconnesso" : previous.error.message);
         check("codex", "idle", "Da verificare dopo la riconnessione");
         check("repository", "idle", "Da verificare dopo la riconnessione");
-        text("status", "Stato non aggiornato");
+        feedback("status", "Stato non aggiornato", "idle");
         controls();
     }
 
@@ -536,8 +577,8 @@ class Main {
         diagnosing = true;
         var id = ++diagnosticId;
         pendingDiagnosticId = id;
-        check("codex", "idle", "Verifica in corso…");
-        check("repository", "idle", "Verifica in corso…");
+        check("codex", "active", "Verifica in corso…");
+        check("repository", "active", "Verifica in corso…");
         controls();
         send({kind:RequestKind.Diagnose, config:readConfig(), requestId:id});
         haxe.Timer.delay(function() {
@@ -554,7 +595,7 @@ class Main {
         if (tuning) text("chatTuning", "Verifica…");
         var bound = chat.target;
         var label = bound == null ? "Tab attiva" : "Chat collegata";
-        check("chatgpt", "idle", "Verifica " + label + "…");
+        check("chatgpt", "active", "Verifica " + label + "…");
         var lookup = bound == null ? FirefoxTabs.query({active:true, currentWindow:true}) :
             FirefoxTabs.get(bound.tabId).then(function(tab) return [tab]);
         lookup.then(function(tabs) {
@@ -579,7 +620,7 @@ class Main {
                         default: "stato non riconosciuto";
                     };
                     if (response.composerFound == true) {
-                        check("chatgpt", response.state == "unknown" ? "warn" : "ok",
+                        check("chatgpt", response.state == "idle" ? "ok" : response.state == "generating" ? "active" : "warn",
                             label + " · " + response.selector + " · " + state);
                     } else {
                         check("chatgpt", "warn", label + " · campo di input non rilevato");
@@ -603,6 +644,7 @@ class Main {
     }
 
     static function start(automatic:Bool = false):Void {
+        if (updating || chat.pending) return;
         previousTaskId = current == null || current.task == null ? null : current.task.id;
         startPending = true;
         text("error", "");
@@ -627,7 +669,15 @@ class Main {
     static function render(response:Response):Void {
         connected = true;
         if (response.kind == "update") {
-            text("updateStatus", response.message);
+            button("checkUpdate").disabled = false;
+            offer = response.phase == "available" ? response.offer : null;
+            button("prepareUpdate").hidden = offer == null;
+            if (response.offer != null && response.phase != "error")
+                text("updateVersions", 'Installata ${response.offer.current} · Ultima stabile ${response.offer.available}');
+            feedback("updateStatus", offer != null ? "Aggiornamento disponibile." :
+                response.phase == "current" ? "Nessun aggiornamento disponibile." : response.message,
+                offer != null ? "active" :
+                response.phase == "current" ? "ok" : "error");
             return;
         }
         if (response.kind == "profiles") {
@@ -648,12 +698,14 @@ class Main {
         }
         if (startPending && response.kind == "state" && response.canCancel && response.task != null && response.task.id != previousTaskId) {
             if (submittedConfig == Json.stringify(readConfig())) draft = false;
-            chat.track(response.task.id);
+            // An unattended inbox without a linked chat needs no notification slot.
+            if (!autoStart || chat.target != null) chat.track(response.task.id);
         }
         startPending = false;
         current = response;
         if (autoStart && (response.kind == "error" || (response.task != null &&
-            [TaskStatus.Unknown, TaskStatus.Interrupted, TaskStatus.Failed].contains(response.task.status)))) disarm();
+            ((response.task.status == TaskStatus.Unknown && !knownIdle(response)) ||
+             [TaskStatus.Interrupted, TaskStatus.Failed].contains(response.task.status))))) disarm();
         check("runner", "ok", "Host locale connesso");
         if (response.kind == "diagnostics" && response.requestId == pendingDiagnosticId) diagnosing = false;
         if (response.kind == "diagnostics" && response.diagnostics != null && response.requestId == diagnosticId) {
@@ -664,7 +716,7 @@ class Main {
         text("error", response.message);
         var task = response.task;
         if (task == null) {
-            text("status", response.locked ? "Stato sconosciuto" : "Nessun task");
+            feedback("status", response.locked ? "Stato sconosciuto" : "Nessun task", response.locked ? "warn" : "idle");
             for (id in ["detail", "usage", "stdout", "stderr"]) text(id, "");
             showResult("");
         } else {
@@ -673,9 +725,15 @@ class Main {
                 case TaskStatus.Succeeded: "Completato";
                 case TaskStatus.Failed: "Avvio o task non riuscito";
                 case TaskStatus.Interrupted: "Interrotto";
-                case TaskStatus.Unknown: response.locked ? "Stato sconosciuto" : "Stato sconosciuto · blocco rilasciato";
+                case TaskStatus.Unknown: knownIdle(response) ? "Esito sconosciuto · inattività confermata" : "Stato sconosciuto";
             };
-            text("status", status + " · " + Std.int(task.durationMs / 1000) + " s");
+            var level = switch (task.status) {
+                case TaskStatus.Succeeded: "ok";
+                case TaskStatus.Running: "active";
+                case TaskStatus.Failed: "error";
+                case TaskStatus.Interrupted, TaskStatus.Unknown: "warn";
+            };
+            feedback("status", status + " · " + Std.int(task.durationMs / 1000) + " s", level);
             var mode = task.config.fake == true ? "Fake Codex · offline" : task.config.cloud ? "Codex Cloud" : "Codex locale";
             if (task.config.model != "") mode += " · " + task.config.model;
             var detail = mode + "\n" + task.config.directory;
@@ -724,18 +782,20 @@ class Main {
     }
 
     static function controls():Void {
-        var locked = current != null && current.locked;
         var running = current != null && current.canCancel;
-        var unknown = locked && !running && (current.task == null || current.task.status == TaskStatus.Unknown);
+        var unknown = current != null && !running && current.task != null &&
+            current.task.status == TaskStatus.Unknown && !knownIdle(current);
         var config = readConfig();
         var reason = !connected ? "Connetti il runner locale." :
             startPending ? "Avvio in corso…" :
             !profilesReady || diskProfilesLoading ? "Caricamento profili…" :
             pendingConfig != null ? "Ricezione incarico…" :
             branchesLoading ? "Lettura rami…" :
-            chat.busy ? "Attendi la conclusione dell’invio a ChatGPT." :
+            chat.busy ? "Invio a ChatGPT in corso…" :
+            chat.pending ? "Invia o archivia la notifica prima di avviare." :
             diagnosing ? "Diagnostica in corso…" :
-            locked ? (unknown ? "Verifica il task precedente e sblocca il nuovo avvio." : "Un task è già attivo.") :
+            unknown ? "Verifica il task precedente e sblocca il nuovo avvio." :
+            !knownIdle(current) ? "Task attivo o stato non verificabile." :
             config.fake != true && StringTools.trim(config.directory) == "" ? "Indica una directory di lavoro." :
             StringTools.trim(area("taskJson").value) != "" ? "Importa l'incarico JSON o svuota il campo JSON." :
             StringTools.trim(config.prompt) == "" ? "Scrivi un incarico." : "";
@@ -746,12 +806,14 @@ class Main {
         input("autoReceive").disabled = !connected || !profilesReady || diskProfilesLoading ||
             config.fake == true || StringTools.trim(config.directory) == "";
         input("autoStart").disabled = !autoStart && (inboxTimer == null || !canReceive(config) ||
-            !knownIdle(current) || chat.busy || draft || hasJsonDraft());
+            !knownIdle(current) || chat.pending || draft || hasJsonDraft());
         select().disabled = !profilesReady || diskProfilesLoading;
         button("saveProfile").disabled = !profilesReady || diskProfilesLoading;
         button("deleteProfile").disabled = !profilesReady || diskProfilesLoading;
         button("start").disabled = reason != "";
-        text("startReason", reason);
+        var active = startPending || pendingConfig != null || branchesLoading || diagnosing || diskProfilesLoading || chat.busy;
+        feedback("startReason", reason, !connected ? "idle" : active ? "active" : "warn");
+        automationFeedback(config);
         button("connect").hidden = connected;
         button("verify").disabled = diagnosing || running || startPending || pendingConfig != null;
         button("refresh").disabled = !connected || diagnosing || startPending;
@@ -759,9 +821,33 @@ class Main {
         element("unlockPanel").hidden = !connected || !unknown;
     }
 
+    static function automationFeedback(config:TaskConfig):Void {
+        var id = "autoStartStatus";
+        if (!connected) feedback(id, "Ricezione disconnessa.", "idle");
+        else if (config.fake == true) feedback(id, "Ricezione disponibile solo con Codex reale.", "idle");
+        else if (!profilesReady || diskProfilesLoading) feedback(id, "Ricezione in attesa dei profili.", "warn");
+        else if (StringTools.trim(config.directory) == "") feedback(id, "Ricezione in attesa della directory.", "warn");
+        else if (pendingConfig != null) {
+            if (inboxTimedOut) feedback(id, "Ricezione in ritardo.", "warn");
+            else feedback(id, autoStart && armedOrigin == null ? "Verifica dell’incarico iniziale…" : "Lettura inbox…", "active");
+        } else if (!runnerIdle()) feedback(id, "Ricezione in attesa del runner.", "warn");
+        else if (branchesLoading || diagnosing) feedback(id, "Ricezione in attesa delle verifiche.", "warn");
+        else if (hasJsonDraft()) feedback(id, "Ricezione manuale bloccata dal JSON.", "warn");
+        else if (inboxTimer == null) feedback(id, "Attiva la ricezione per l’avvio automatico.", "idle");
+        else if (chat.pending) feedback(id, "Ricezione automatica in pausa per la notifica.", "warn");
+        else if (!knownIdle(current)) feedback(id, "Avvio automatico in attesa di verifica.", "warn");
+        else if (draft) feedback(id, "Avvio automatico bloccato dai campi modificati.", "warn");
+        else if (!autoStart) feedback(id, "Ricezione automatica attiva.", "active");
+        else feedback(id, "Avvio automatico attivo per i nuovi ID.", "active");
+    }
+
+    static function feedback(id:String, message:String, level:String):Void {
+        if (element(id).textContent != message) text(id, message);
+        element(id).setAttribute("data-level", level);
+    }
+
     static function check(id:String, level:String, detail:String):Void {
-        text(id + "Check", detail);
-        element(id + "Check").setAttribute("data-level", level);
+        feedback(id + "Check", detail, level);
     }
 
     static function element(id:String):Element return Browser.document.getElementById(id);

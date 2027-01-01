@@ -71,7 +71,7 @@ class ChatComposer {
     // Only the input control is inspected, never the existing conversation.
     public function draft():String {
         if (input.tagName == "TEXTAREA") return (cast input:TextAreaElement).value;
-        return StringTools.trim(input.textContent);
+        return input.textContent;
     }
 
     public function state():String {

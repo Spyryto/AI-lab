@@ -51,7 +51,18 @@ typedef Usage = {
     var cached_input_tokens:Null<Int>;
 }
 
+class TaskSafety {
+    public static function inactive(task:TaskState):Bool {
+        return switch (task.status) {
+            case Succeeded, Failed, Interrupted: true;
+            case Unknown: task.id != null && task.inactiveConfirmedFor == task.id;
+            default: false;
+        }
+    }
+}
+
 typedef TaskState = {
+    @:optional var inactiveConfirmedFor:String;
     var id:String;
     var config:TaskConfig;
     var status:TaskStatus;
@@ -67,6 +78,8 @@ typedef TaskState = {
 }
 
 enum abstract RequestKind(String) to String {
+    var PrepareUpdate = "prepare-update";
+    var InstallUpdate = "install-update";
     var CheckUpdate = "check-update";
     var Status = "status";
     var Start = "start";
@@ -80,7 +93,15 @@ enum abstract RequestKind(String) to String {
     var SaveProfiles = "save-profiles";
 }
 
+typedef UpdateOffer = {
+    var current:String;
+    var available:String;
+    var target:String;
+}
+
 typedef Request = {
+    @:optional var offer:UpdateOffer;
+    @:optional var taskId:String;
     @:optional var originKey:String;
     var kind:RequestKind;
     @:optional var config:TaskConfig;
@@ -89,6 +110,8 @@ typedef Request = {
 }
 
 typedef Response = {
+    @:optional var offer:UpdateOffer;
+    @:optional var phase:String;
     @:optional var alreadyStarted:Bool;
     @:optional var originKey:String;
     var kind:String;

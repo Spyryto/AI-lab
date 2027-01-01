@@ -4,6 +4,9 @@ package runner;
 @:jsRequire("node:fs")
 extern class Fs {
     static function existsSync(path:String):Bool;
+    static function realpathSync(path:String):String;
+    static function lstatSync(path:String, ?options:Dynamic):Null<FileStat>;
+    static function readdirSync(path:String):Array<String>;
     static function mkdirSync(path:String, options:{recursive:Bool, ?mode:Int}):Void;
     static function mkdtempSync(prefix:String):String;
     static function readFileSync(path:String, encoding:String):String;
@@ -18,6 +21,8 @@ extern class Fs {
 }
 
 extern class FileStat {
+    var ino:Float;
+    var ctimeMs:Float;
     function isDirectory():Bool;
     function isFile():Bool;
 }
@@ -27,6 +32,10 @@ extern class Path {
     static function join(parts:haxe.extern.Rest<String>):String;
     static function resolve(parts:haxe.extern.Rest<String>):String;
     static function dirname(path:String):String;
+    static function basename(path:String):String;
+    static function isAbsolute(path:String):Bool;
+    static function relative(from:String, to:String):String;
+    static var sep:String;
     static function extname(path:String):String;
 }
 
@@ -47,6 +56,7 @@ extern class Process {
     static var execPath:String;
     static var platform:String;
     static var pid:Int;
+    static var ppid:Int;
     static var env:Dynamic;
     static var stdin:ReadStream;
     static var stdout:WriteStream;

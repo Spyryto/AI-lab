@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>AI-lab</h1>
-    <span class="version">0.1.12</span>
+    <span class="version">0.1.14</span>
   </header>
   <section>
     <div class="row"><h2>Connessioni</h2><button id="verify">Verifica</button></div>
@@ -22,11 +22,13 @@
     </dl>
     <details>
       <summary>Aggiornamenti</summary>
+      <p id="updateVersions"></p>
       <button id="checkUpdate">Controlla su GitHub</button>
       <p id="updateStatus" role="status"></p>
-      <p>Termina i task, chiudi tutte le sidebar AI-lab e avvia
-        <code>%USERPROFILE%\.ai-lab\install\update.bat</code>.
-        Poi scegli Ricarica in about:debugging.</p>
+      <button class="primary" id="prepareUpdate" hidden>Scarica e prepara aggiornamento</button>
+      <button id="retryWindows" hidden>Ricontrolla finestre</button>
+      <button class="primary" id="installUpdate" hidden>Installa e chiudi sidebar</button>
+      <p id="updateHelp">Il download apre una scheda e sospende le automazioni.</p>
     </details>
     <details>
       <summary>Tuning ChatGPT</summary>
@@ -43,6 +45,7 @@
     <p class="muted">Collegata: <strong id="chatTarget">Nessuna</strong></p>
     <label class="check"><input type="checkbox" id="chatAuto"> Notifica automaticamente a fine task</label>
     <div class="row"><button id="chatSuspend">Sospendi automazione</button><button id="chatSend">Invia notifica</button></div>
+    <button id="chatDismiss" hidden>Archivia senza inviare</button>
     <p id="chatStatus" class="muted" role="status"></p>
   </section>
   <section>

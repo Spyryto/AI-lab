@@ -10,7 +10,7 @@ class Main {
         var args = Process.argv.slice(2);
         try {
             if (args[0] == "install") {
-                Install.run(args[1] == "--sidebar-closed");
+                Install.run(args.slice(1));
                 return;
             }
             if (args[0] == "update") {
@@ -41,7 +41,7 @@ class Main {
                     runner.acknowledge();
                     Process.stdout.write("Lock rilasciato.\n");
                 default:
-                    Process.stdout.write("Uso: node runner.js start config.json | status | result | acknowledge --confirmed | update [--check] | install --sidebar-closed\n");
+                    Process.stdout.write("Uso: node runner.js start config.json | status | result | acknowledge --confirmed | update [--check] | install --sidebar-closed [--install-dir DIRECTORY]\n");
             }
         } catch (error:Dynamic) {
             Process.stderr.write(Std.string(error) + "\n");
