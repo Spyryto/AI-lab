@@ -1,0 +1,50 @@
+{
+  "run": "02",
+  "assignmentId": "lab-030-exp002-run-02",
+  "branch": "experiment/002-run-02",
+  "base": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "commit": "1aaaacad695a6fd5cb436a6d99fc030034720740",
+  "taskId": "2330463d-9ca4-4401-b392-e0084e9c549d",
+  "threadId": "6b380576-04cc-83ed-adb1-da690045f049",
+  "durationSeconds": 227,
+  "runnerStatus": "completed",
+  "commitVerified": true,
+  "commitMessage": "Isola la gestione in memoria dei profili dalla sidebar e verifica la migrazione offline",
+  "changes": [
+    {
+      "path": "USAGE.md",
+      "additions": 2,
+      "deletions": 0
+    },
+    {
+      "path": "src/extension/Main.hx",
+      "additions": 32,
+      "deletions": 52
+    },
+    {
+      "path": "src/extension/Profiles.hx",
+      "additions": 61,
+      "deletions": 2
+    },
+    {
+      "path": "test/ProfilesTest.hx",
+      "additions": 47,
+      "deletions": 0
+    },
+    {
+      "path": "test/SidebarInboxTest.hx",
+      "additions": 57,
+      "deletions": 3
+    },
+    {
+      "path": "test/TestMain.hx",
+      "additions": 1,
+      "deletions": 0
+    }
+  ],
+  "model": null,
+  "effort": null,
+  "tokenUsage": null,
+  "testStatus": "not independently verified",
+  "evaluation": "pending blind comparison"
+}
