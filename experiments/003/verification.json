@@ -1,0 +1,57 @@
+{
+  "branch": "experiment/003-review",
+  "verifiedHead": "23cbfdb727d1faa2f78a2f64c1a9ef4ea78afa8d",
+  "environment": "Tre git archive separati in 0, 1, 2 con HOME e TMPDIR locali. Haxe 4.3.7 Linux x64 temporaneo, Node v24.22.3. REVIEW indica la radice della copia review.",
+  "commands": [
+    "haxe build.hxml",
+    "node build/test.js",
+    "haxe -cp src -main extension.Main -js build/sidebar.js -D js-es=6 -D dump-dependencies",
+    "haxe -cp src -cp $REVIEW/experiments/003 -main VerifySidebar -js build/verify.js -D js-es=6",
+    "node build/verify.js > observations",
+    "cmp ../0/observations observations"
+  ],
+  "results": [
+    {"name":"baseline","commit":"0d294b7c909ffda42a496ddfa4d27784c473f89f","exit":[0,0,0,0,0,0],"errors":[]},
+    {"name":"01","commit":"ab023996bcd60cf7bbcf45135f0116ec8df03c29","exit":[0,0,0,0,0,0],"errors":[]},
+    {"name":"02","commit":"ef4d4ac3220856e10c5e2751ffa9e8d56648a268","exit":[0,0,0,0,0,0],"errors":[]}
+  ],
+  "comparison": {
+    "suite": "Tutti i test superati. su ciascuna revisione",
+    "fixtureSha256": "2bef5a2409a61eb15c52a07398ba033d21ce3be5c4af3c594fd0f422da7b73d1",
+    "observationsSha256": "6e8d1b1fa0b25b5bc22ada32f260a4fc5af1b5df994b5b71e6cdcd8a00367aa0",
+    "scope": "27 righe JSON identiche byte per byte per entrambi i run rispetto a 0. Controlli, spunte, testo e data-level di startReason, autoStartStatus e inboxStatus, valori, pannello sblocco, tentativi chat e richieste native integrali dall'ultima osservazione."
+  },
+  "evidence": {
+    "bits": "1 indica abilitato, in ordine Avvia, Ricevi, autoReceive, autoStart. Le spunte sono separate.",
+    "idle": "1111 dopo avvio di A e ritorno libero. Motivo vuoto con livello warn. Lock 0010, tick senza richiesta.",
+    "unknown": "0110 e sblocco visibile anche con conferma other. acknowledge per run. Conferma run ripristina 1111 senza armare.",
+    "inputs": "Fake con prompt 1000. Directory locale vuota 0000. Solo prompt vuoto 0110, Scrivi un incarico. (warn).",
+    "priority": [
+      "Directory vuota prevale su JSON e prompt vuoto. Indica una directory di lavoro. (warn)",
+      "Lock prevale su JSON. Task attivo o stato non verificabile. (warn)",
+      "Ricezione durante bozza JSON. Ricezione incarico… (active)"
+    ],
+    "drafts": "JSON 0010, il timer invia receive ma B non sostituisce A. Modello edited preservato dopo replace, nessun avvio automatico. AutoStart armato resta selezionato e abilitato per la disattivazione (1111), poi 1110. Prompt draft preservato dopo another e inviato con start manuale.",
+    "timeout": "0010, un solo receive anche con tick ripetuti. Ricezione in ritardo. (warn), Avvia resta active come livello del motivo. Risposta tardiva ignorata.",
+    "automation": "Unknown non confermato revoca autoStart già armato. Dopo nuovo consenso, existing escluso e fresh produce start-automatic con requestId 6 e originKey repo-key.",
+    "chat": "busy, un tentativo e retry programmato. 0111, entrambe le spunte attive. Invia o archivia la notifica prima di avviare. (warn). Nessuna richiesta da tick e chiamata diretta a onclick di Avvia."
+  },
+  "directDependencies": {
+    "source": "dump/js/dependencies.dump, archi uscenti sotto src, estensione .hx omessa",
+    "all": {
+      "extension/Main": ["extension/Firefox","shared/Protocol","extension/ChatLink","extension/Profiles","extension/UpdateTab"],
+      "shared/Protocol": []
+    },
+    "baseline": "SidebarDecisions assente",
+    "additionalBothRuns": {
+      "extension/Main": ["extension/SidebarDecisions"],
+      "extension/SidebarDecisions": ["shared/Protocol"]
+    },
+    "external": "Esclusi extern e stdlib sotto std/. SidebarDecisions dipende anche da StdTypes e String in entrambi, da StringTools solo in 02. Firefox è il modulo locale sotto src."
+  },
+  "limits": [
+    "Una sequenza deterministica Node VM con adattatori derivati da SidebarInboxTest baseline. Nessun Firefox reale, account, rete del runner o misura temporale reale.",
+    "Nessun click manuale su Ricevi durante la notifica. Prompt modificato dopo il modello. Revoca armata provata con Unknown, non con ogni errore o disconnessione. Nessuna copertura esaustiva delle interazioni.",
+    "Prove preliminari della sola fixture su baseline corrette prima del confronto: js.lib.Global inesistente, armamento impedito da incarico non avviato, config assente su start-automatic. Nessuna modifica alle implementazioni o ai test esistenti."
+  ]
+}
