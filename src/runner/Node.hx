@@ -54,6 +54,7 @@ extern class Process {
     static var execPath:String;
     static var platform:String;
     static var pid:Int;
+    static var ppid:Int;
     static var env:Dynamic;
     static var stdin:ReadStream;
     static var stdout:WriteStream;

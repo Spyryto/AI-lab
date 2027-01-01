@@ -51,7 +51,18 @@ typedef Usage = {
     var cached_input_tokens:Null<Int>;
 }
 
+class TaskSafety {
+    public static function inactive(task:TaskState):Bool {
+        return switch (task.status) {
+            case Succeeded, Failed, Interrupted: true;
+            case Unknown: task.id != null && task.inactiveConfirmedFor == task.id;
+            default: false;
+        }
+    }
+}
+
 typedef TaskState = {
+    @:optional var inactiveConfirmedFor:String;
     var id:String;
     var config:TaskConfig;
     var status:TaskStatus;
@@ -81,6 +92,7 @@ enum abstract RequestKind(String) to String {
 }
 
 typedef Request = {
+    @:optional var taskId:String;
     @:optional var originKey:String;
     var kind:RequestKind;
     @:optional var config:TaskConfig;

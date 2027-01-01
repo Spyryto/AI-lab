@@ -18,6 +18,7 @@ import shared.Protocol.RequestKind;
 import shared.Protocol.Response;
 import shared.Protocol.TaskConfig;
 import shared.Protocol.TaskStatus;
+import shared.Protocol.TaskSafety;
 
 class Main {
     static var port:Null<NativePort>;
@@ -92,7 +93,7 @@ class Main {
             };
             button("acknowledge").onclick = function(_) {
                 if (Browser.window.confirm("Confermi che il task precedente non è più attivo? Questo libera il blocco, ma non termina Codex.")) {
-                    send({kind:RequestKind.Acknowledge});
+                    send({kind:RequestKind.Acknowledge, taskId:current.task.id});
                 }
             };
             for (id in ["directory", "codexPath", "model", "cloud", "environment", "skipGitRepoCheck"]) {
@@ -359,7 +360,7 @@ class Main {
 
     static function knownIdle(response:Response):Bool {
         return response != null && response.locked == false && response.canCancel == false &&
-            (response.task == null || [TaskStatus.Succeeded, TaskStatus.Failed, TaskStatus.Interrupted].contains(response.task.status));
+            (response.task == null || TaskSafety.inactive(response.task));
     }
 
     static function changeAutoStart():Void {
@@ -653,7 +654,8 @@ class Main {
         startPending = false;
         current = response;
         if (autoStart && (response.kind == "error" || (response.task != null &&
-            [TaskStatus.Unknown, TaskStatus.Interrupted, TaskStatus.Failed].contains(response.task.status)))) disarm();
+            ((response.task.status == TaskStatus.Unknown && !knownIdle(response)) ||
+             [TaskStatus.Interrupted, TaskStatus.Failed].contains(response.task.status))))) disarm();
         check("runner", "ok", "Host locale connesso");
         if (response.kind == "diagnostics" && response.requestId == pendingDiagnosticId) diagnosing = false;
         if (response.kind == "diagnostics" && response.diagnostics != null && response.requestId == diagnosticId) {
@@ -673,7 +675,7 @@ class Main {
                 case TaskStatus.Succeeded: "Completato";
                 case TaskStatus.Failed: "Avvio o task non riuscito";
                 case TaskStatus.Interrupted: "Interrotto";
-                case TaskStatus.Unknown: response.locked ? "Stato sconosciuto" : "Stato sconosciuto · blocco rilasciato";
+                case TaskStatus.Unknown: knownIdle(response) ? "Esito sconosciuto · inattività confermata" : "Stato sconosciuto";
             };
             text("status", status + " · " + Std.int(task.durationMs / 1000) + " s");
             var mode = task.config.fake == true ? "Fake Codex · offline" : task.config.cloud ? "Codex Cloud" : "Codex locale";
@@ -724,9 +726,9 @@ class Main {
     }
 
     static function controls():Void {
-        var locked = current != null && current.locked;
         var running = current != null && current.canCancel;
-        var unknown = locked && !running && (current.task == null || current.task.status == TaskStatus.Unknown);
+        var unknown = current != null && !running && current.task != null &&
+            current.task.status == TaskStatus.Unknown && !knownIdle(current);
         var config = readConfig();
         var reason = !connected ? "Connetti il runner locale." :
             startPending ? "Avvio in corso…" :
@@ -735,7 +737,8 @@ class Main {
             branchesLoading ? "Lettura rami…" :
             chat.busy ? "Attendi la conclusione dell’invio a ChatGPT." :
             diagnosing ? "Diagnostica in corso…" :
-            locked ? (unknown ? "Verifica il task precedente e sblocca il nuovo avvio." : "Un task è già attivo.") :
+            unknown ? "Verifica il task precedente e sblocca il nuovo avvio." :
+            !knownIdle(current) ? "Task attivo o stato non verificabile." :
             config.fake != true && StringTools.trim(config.directory) == "" ? "Indica una directory di lavoro." :
             StringTools.trim(area("taskJson").value) != "" ? "Importa l'incarico JSON o svuota il campo JSON." :
             StringTools.trim(config.prompt) == "" ? "Scrivi un incarico." : "";

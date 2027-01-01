@@ -70,13 +70,24 @@ class DistributionTest {
         Fs.mkdirSync(task, {recursive:true});
         var state = Path.join(task, "state.json");
         Fs.writeFileSync(Path.join(store.root, "latest.json"), id);
-        Fs.writeFileSync(state, '{"status":"running"}');
+        Fs.writeFileSync(state, haxe.Json.stringify({id:id, status:"running"}));
         check(fails(update), "task running senza lock respinto");
-        Fs.writeFileSync(state, '{"status":"unknown"}');
+        Fs.writeFileSync(state, haxe.Json.stringify({id:id, status:"unknown"}));
         check(fails(update), "stato incerto senza lock respinto");
+        Fs.writeFileSync(lock, haxe.Json.stringify({id:id, pid:runner.Node.Process.ppid}));
+        check(fails(() -> store.acknowledgeUnknown(id)) && store.locked(), "processo attivo mantiene il lock");
+        Fs.unlinkSync(lock);
+        Fs.writeFileSync(store.installLock(), "other");
+        check(fails(() -> store.acknowledgeUnknown(id)), "conferma concorrente respinta");
+        Fs.unlinkSync(store.installLock());
+        check(fails(() -> store.acknowledgeUnknown("other")), "conferma obsoleta respinta");
+        store.acknowledgeUnknown(id);
+        check(store.status().status == "unknown" && store.status().inactiveConfirmedFor == id, "verifica senza lock");
+        update();
+        Fs.writeFileSync(script, "old");
         Fs.writeFileSync(state, "{}");
         check(fails(update), "stato incompleto respinto");
-        Fs.writeFileSync(state, '{"status":"succeeded"}');
+        Fs.writeFileSync(state, haxe.Json.stringify({id:id, status:"succeeded"}));
         check(fails(() -> Install.update(source, store, reject)) && Fs.readFileSync(script, "utf8") == "old",
             "rollback dopo registrazione fallita");
         var reachedSwitch = false;
@@ -94,7 +105,7 @@ class DistributionTest {
         check(Fs.readFileSync(script, "utf8") == Fs.readFileSync("build/runner.js", "utf8")
             && !Fs.existsSync(store.installLock()), "aggiornamento completato");
         check(!Fs.existsSync(Path.join(target, "profiles.json")) && Fs.readFileSync(profile, "utf8") == "original"
-            && Fs.readFileSync(state, "utf8") == '{"status":"succeeded"}'
+            && Fs.readFileSync(state, "utf8") == haxe.Json.stringify({id:id, status:"succeeded"})
             && Fs.readFileSync(Path.join(store.root, "latest.json"), "utf8") == id, "profili e stato invariati");
 
         var unknown = Path.join(root, "unknown");

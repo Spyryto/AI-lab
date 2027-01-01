@@ -262,9 +262,12 @@ class TestMain {
             if (response.task.status == TaskStatus.Running) return;
             if (response.locked) {
                 check(response.task.status == TaskStatus.Unknown, "Cloud senza evento terminale");
-                runner.acknowledge();
+                runner.acknowledge(response.task.id);
             } else {
                 check(response.task.status == TaskStatus.Unknown, "riconoscimento esplicito, non falso successo");
+                var reopened = new TaskStore(runner.store.root);
+                check(reopened.status().inactiveConfirmedFor == response.task.id, "conferma persistente");
+                reopened.requireIdleForInstall();
                 runNative();
             }
         };

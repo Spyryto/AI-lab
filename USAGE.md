@@ -5,7 +5,7 @@
 1. Estrai l’artifact CI `ai-lab-windows-0.1.13` in una cartella temporanea separata dalla destinazione e da `%USERPROFILE%\.ai-lab`.
 2. Termina i task e chiudi la sidebar AI-lab in tutte le finestre. Dalla cartella estratta esegui `install.bat` e conferma con **S**. La destinazione iniziale è `%USERPROFILE%\.ai-lab\install`. Per scegliere una nuova cartella dedicata usa ad esempio `install.bat --install-dir "D:\Tools\AI-lab"`. Le installazioni successive senza argomenti riusano la scelta. Profili, inbox, stato e log restano in `%USERPROFILE%\.ai-lab`.
 3. In Firefox apri `about:debugging#/runtime/this-firefox`, scegli **Carica componente aggiuntivo temporaneo** e seleziona il file `extension\manifest.json` indicato dall’installer. Se cambi destinazione, rimuovi prima la vecchia estensione temporanea e carica il nuovo manifest. La vecchia installazione resta sul disco. Usa solo la nuova copia (il vecchio `update.bat` della 0.1.12 viene rinominato in `update.bat.disabled`). Puoi eliminare la cartella estratta.
-4. Apri la sidebar **AI-lab**, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
+4. Apri manualmente la sidebar **AI-lab** nella finestra Firefox scelta, seleziona un profilo, premi **Verifica** e poi **Avvia**. Mantieni aperta la sidebar durante l'esecuzione.
 
 ## Aggiornamenti Windows
 
@@ -13,7 +13,7 @@ Per passare dalla 0.1.12 alla candidata non pubblicata usa l’artifact CI come 
 
 Per controllare le release pubblicate usa **Connessioni → Aggiornamenti → Controlla su GitHub** oppure `node runner.js update --check` nella cartella di installazione attiva. Il controllo è manuale e legge solo i metadati pubblici. In assenza di release pubbliche accessibili, con limiti API o errori di rete la verifica fallisce e l’installazione resta invariata.
 
-1. Termina i task e chiudi la sidebar AI-lab in tutte le finestre. Se lo stato è sconosciuto, verifica prima Codex e completa un task manuale, anche Fake, dopo aver risolto eventuali blocchi.
+1. Termina i task. Se lo stato è sconosciuto, verifica in Codex che il task sia terminato e conferma con **Sblocca nuovo avvio**. Poi chiudi la sidebar AI-lab in tutte le finestre.
 2. Avvia `update.bat` dalla cartella attiva. Confronta le versioni mostrate. Solo **S** conferma la chiusura delle sidebar e autorizza il download della nuova versione. Il runner non può verificare direttamente la chiusura di tutte le finestre.
 3. Dopo l’installazione scegli **Ricarica** in `about:debugging#/runtime/this-firefox`. L’estensione temporanea non si aggiorna automaticamente.
 
@@ -58,7 +58,7 @@ Assegna un ID nuovo a ogni incarico. Per ciascuna directory la sidebar ricorda f
 
 Aggiorna insieme estensione e native host. Con il runner libero e senza bozze, attiva prima **Ricevi automaticamente**, poi **Avvia automaticamente**. Conferma solo se ti fidi di chi può scrivere su `origin/runner-inbox` e autorizzi il consumo di token. La sidebar legge subito l’inbox e salta l’ID presente. Attendi la conferma di attivazione prima di pubblicare un nuovo ID. Se la prima lettura fallisce, verifica il file e riattiva l’opzione.
 
-Solo i controlli periodici successivi possono avviare nuovi incarichi validati. Restano invariati profilo, directory ed eseguibile. Bozze, JSON da importare, invio di notifiche, task attivi e stati incerti bloccano l’avvio. Per un ID segnalato durante una modifica usa i controlli manuali. Dopo uno stato sconosciuto, verifica il processo e completa un avvio manuale prima di riattivare l’automazione.
+Solo i controlli periodici successivi possono avviare nuovi incarichi validati. Restano invariati profilo, directory ed eseguibile. Bozze, JSON da importare, invio di notifiche, task attivi e stati incerti bloccano l’avvio. Per un ID segnalato durante una modifica usa i controlli manuali. Dopo uno stato sconosciuto, verifica il task e conferma la sua inattività. Per riattivare l’automazione devi autorizzarla di nuovo.
 
 Il native host registra i tentativi prima di preparare Codex, inclusi quelli manuali con ID inbox. I file in `~/.ai-lab/inbox/` identificano la coppia URL di origin e ID. I cloni con lo stesso URL condividono il registro sullo stesso account locale. Errori e riavvii non cancellano i tentativi. Puoi ripetere un avvio manualmente. Cambiare URL o eliminare il registro può perdere questa protezione.
 
@@ -88,7 +88,7 @@ Cambiare tab o finestra non sposta il collegamento. Se la chat viene chiusa o ca
 
 ## Stato e log
 
-Il runner accetta un solo task per volta e salva i dati in `~/.ai-lab/tasks/<id>/`: `state.json`, `stdout.log`, `stderr.log`. I log possono contenere dati riservati: non pubblicarli. La sidebar mostra solo le code dei log e del risultato. Usa **Copia risultato** per copiare il testo visualizzato. Il completamento richiede un evento terminale riconosciuto; altrimenti lo stato resta sconosciuto. Se la sidebar si chiude, il processo locale può essere interrotto e il task Cloud può continuare. Se lo stato è sconosciuto, **Sblocca nuovo avvio** libera il lock solo dopo la tua conferma che il task precedente non è attivo: non arresta Codex. Un rifiuto Git noto prima dell’avvio è un errore, non uno stato sconosciuto.
+Il runner accetta un solo task per volta e salva i dati in `~/.ai-lab/tasks/<id>/`: `state.json`, `stdout.log`, `stderr.log`. I log possono contenere dati riservati: non pubblicarli. La sidebar mostra solo le code dei log e del risultato. Usa **Copia risultato** per copiare il testo visualizzato. Il completamento richiede un evento terminale riconosciuto; altrimenti lo stato resta sconosciuto. Se la sidebar si chiude, il processo locale può essere interrotto e il task Cloud può continuare. **Sblocca nuovo avvio** è disponibile anche senza lock. Verifica prima in Codex che il task sia inattivo. La conferma viene salvata per quel task, libera l’eventuale lock e consente installazione, aggiornamento e avvio manuale. L’esito resta sconosciuto. Il comando non arresta Codex. Un rifiuto Git noto prima dell’avvio è un errore, non uno stato sconosciuto.
 
 ## CLI (facoltativa)
 

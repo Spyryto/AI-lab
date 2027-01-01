@@ -32,12 +32,7 @@ class TaskStore {
 
     public function requireIdleForInstall():Void {
         if (locked()) throw "Task attivo o lock presente. Verificare il runner prima di aggiornare.";
-        // status() translates a running task without a lease to Unknown. Inspect the stored state directly.
-        if (Fs.existsSync(latestPath)) {
-            var task = readTask(Fs.readFileSync(latestPath, "utf8"));
-            if (task == null || ![TaskStatus.Succeeded, TaskStatus.Failed, TaskStatus.Interrupted].contains(task.status))
-                throw "Task attivo o stato incerto.";
-        }
+        requireKnownStatus();
     }
 
     function marker(origin:String, assignment:String):String {
@@ -66,8 +61,8 @@ class TaskStore {
         // Our new lease hides the previous task from status().
         if (!Fs.existsSync(latestPath)) return;
         var previous = readTask(Fs.readFileSync(latestPath, "utf8"));
-        if (previous == null || ![TaskStatus.Succeeded, TaskStatus.Failed, TaskStatus.Interrupted].contains(previous.status))
-            throw "Stato precedente incerto. Avvio automatico bloccato.";
+        if (previous == null || !shared.Protocol.TaskSafety.inactive(previous))
+            throw "Stato precedente incerto. Verifica il task prima di avviare o aggiornare.";
     }
 
     public function acquire(id:String):Void {
@@ -106,6 +101,7 @@ class TaskStore {
         var task = readTask(id);
         if (task != null && task.status == TaskStatus.Running && (lease == null || !alive(lease.pid))) {
             task.status = TaskStatus.Unknown;
+            task.inactiveConfirmedFor = null;
             task.detail = "Connessione con il runner persa. Verificare Codex prima di avviare un altro task.";
         }
         return task;
@@ -118,28 +114,44 @@ class TaskStore {
         }
     }
 
-    public function acknowledgeUnknown():Void {
-        var lease = readLease();
-        if (lease == null) return;
-        var task = status();
-        if (alive(lease.pid) && (lease.pid != Process.pid || task == null || task.status != TaskStatus.Unknown)) {
-            throw "Il runner che possiede il task è ancora attivo.";
+    public function acknowledgeUnknown(?expectedId:String):Void {
+        // Serialize confirmations with installers. A concurrent start must also
+        // check this guard before it can replace latest.json.
+        var guard = installLock();
+        Fs.writeFileSync(guard, Std.string(Process.pid), {flag:"wx", mode:384});
+        try {
+            var lease = readLease();
+            var id = Fs.readFileSync(latestPath, "utf8");
+            if ((expectedId != null && expectedId != id) || (lease != null && lease.id != id))
+                throw "Task cambiato. Aggiorna lo stato.";
+            if (lease != null && lease.pid != Process.pid && alive(lease.pid))
+                throw "Il runner che possiede il task è ancora attivo.";
+            var task = status();
+            if (task == null || task.id != id || task.status != TaskStatus.Unknown)
+                throw "Task attivo o stato non verificabile.";
+            task.inactiveConfirmedFor = id;
+            save(task);
+            if (lease != null) Fs.unlinkSync(lockPath);
+        } catch (error:Dynamic) {
+            Fs.unlinkSync(guard);
+            throw error;
         }
-        if (task != null && task.status == TaskStatus.Running) throw "Task ancora attivo.";
-        if (task != null && task.status == TaskStatus.Unknown) save(task);
-        Fs.unlinkSync(lockPath);
+        Fs.unlinkSync(guard);
     }
 
     function readLease():Null<Lease> {
         if (!locked()) return null;
         var lease:Lease = Json.parse(Fs.readFileSync(lockPath, "utf8"));
-        if (lease.id == null || lease.pid == null || lease.pid <= 0) throw "Lock non valido: verificare manualmente active.json.";
+        if (!Std.isOfType(lease.id, String) || !Std.isOfType(lease.pid, Int) || lease.pid <= 0) throw "Lock non valido: verificare manualmente active.json.";
         return lease;
     }
 
     function readTask(id:String):Null<TaskState> {
         var path = Path.join(taskDirectory(id), "state.json");
-        return Fs.existsSync(path) ? Json.parse(Fs.readFileSync(path, "utf8")) : null;
+        if (!Fs.existsSync(path)) return null;
+        var task:TaskState = Json.parse(Fs.readFileSync(path, "utf8"));
+        if (task == null || task.id != id) throw "Stato task non valido.";
+        return task;
     }
 
     function taskDirectory(id:String):String {

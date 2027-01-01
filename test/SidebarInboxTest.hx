@@ -26,6 +26,7 @@ class SidebarInboxTest {
         var consent = false;
         var window = {
             confirm:function(message:String) {
+                if (message.indexOf("non è più attivo") >= 0) return true;
                 check(message.indexOf("origin") >= 0 && message.indexOf("token") >= 0, "consenso esplicito");
                 return consent;
             },
@@ -113,7 +114,19 @@ class SidebarInboxTest {
         var start = messages[messages.length - 1];
         check(start.kind == RequestKind.Start && start.config.assignmentId == "A", "avvio esplicito");
         state(true, {id:"run", status:"running", config:start.config, result:"", durationMs:0, detail:""});
-        state(false);
+        var uncertain:Dynamic = {id:"run", status:"unknown", config:start.config, result:"", durationMs:0, detail:""};
+        function refreshUnknown() {
+            reply({kind:"state", locked:false, canCancel:false, task:uncertain, message:""});
+        }
+        refreshUnknown();
+        check(!field("unlockPanel").hidden && field("start").disabled && field("autoStart").disabled,
+            "verifica richiesta anche senza lock");
+        field("acknowledge").onclick(null);
+        check(messages[messages.length - 1].taskId == "run", "conferma associata al task mostrato");
+        uncertain.inactiveConfirmedFor = "run";
+        refreshUnknown();
+        check(field("unlockPanel").hidden && !field("start").disabled && !field("autoStart").checked,
+            "avvio manuale consentito senza riattivare l'automazione");
         tick();
         receive("B");
         check(field("prompt").value == "B", "nuovo ID dopo avvio confermato");

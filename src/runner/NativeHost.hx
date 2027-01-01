@@ -124,7 +124,9 @@ class NativeHost {
                     pendingAssignment = null;
                     runner.start(request.config, false, request.originKey);
                 case RequestKind.Cancel: runner.cancel();
-                case RequestKind.Acknowledge: runner.acknowledge();
+                case RequestKind.Acknowledge:
+                    if (request.taskId == null) throw "Aggiorna lo stato prima di confermare.";
+                    runner.acknowledge(request.taskId);
                 case RequestKind.Diagnose:
                     if (runner.snapshot().canCancel) throw "Attendi la conclusione del task per la diagnostica.";
                     var response = runner.snapshot("", "diagnostics");
