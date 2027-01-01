@@ -119,6 +119,8 @@ Dopo un'interruzione, solo dopo aver verificato che il task non sia più attivo:
 
 Dalla radice del repo, con Haxe 4.3.7 e Node.js 22: `haxe build.hxml`, `node build/test.js`, `node build/package.js`. Nessun account Codex richiesto per i test.
 
+Per modificare le regole della sidebar, prova disponibilità e priorità dei messaggi in `test/SidebarDecisionTest.hx` senza DOM. `test/SidebarInboxTest.hx` verifica l’integrazione sul JavaScript generato, quindi ricompila prima di eseguire i test.
+
 I test usano cartelle temporanee e simulano la registrazione dell’host. Per la CLI installata esegui i comandi dalla cartella di installazione attiva.
 
 ## Distribuzione

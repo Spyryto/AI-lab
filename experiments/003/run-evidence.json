@@ -1,0 +1,108 @@
+{
+  "branch": "experiment/003-run-03",
+  "base": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "initialHead": "bd30f8c35d4cd631ca5e26f3f3fc7e3b690eec10",
+  "configured": {
+    "model": null,
+    "reasoningEffort": null
+  },
+  "effective": {
+    "model": null,
+    "reasoningEffort": null
+  },
+  "tokens": null,
+  "versions": {
+    "haxe": "4.3.7",
+    "node": "v24.22.3"
+  },
+  "decisions": [
+    "SidebarDecision calcola da uno snapshot tipizzato disponibilità e messaggi senza DOM. Main riusa le decisioni per le richieste.",
+    "Inattività confermata distinta dalla disponibilità per la ricezione. Polling, ricezione manuale e disarmo hanno condizioni diverse. Validazione nativa invariata."
+  ],
+  "limits": [
+    "Test offline con fixture, senza Firefox o Codex reali. Node 24 anziché 22.",
+    "Ricerca testuale sufficiente per riferimenti locali. TaskSafety è in Protocol.hx, non nel file separato cercato con cat. Gli exit code sono quelli dei comandi aggregati."
+  ],
+  "commands": [
+    {
+      "command": "git rev-parse HEAD && git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "git fetch --no-tags origin refs/heads/experiment/003-run-03 && git rev-parse FETCH_HEAD && git status --short",
+      "exitCode": 0
+    },
+    {
+      "command": "git switch -c experiment/003-run-03 FETCH_HEAD && git rev-parse HEAD && git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "cat AGENTS.md; ls; git ls-files '*Sidebar*.hx' '*AGENTS.md'",
+      "exitCode": 0
+    },
+    {
+      "command": "haxe --version",
+      "exitCode": 127
+    },
+    {
+      "command": "node --version",
+      "exitCode": 0
+    },
+    {
+      "command": "cat build.hxml; ls src; rg -n 'disabled|BlockReason|blockReason' src | head -80; apt-cache policy haxe; ls /opt",
+      "exitCode": 0
+    },
+    {
+      "command": "rg -n 'canReceive|Reason|reason|autoStart|hasJsonDraft|function .*Start' src/extension/Main.hx; rg -n 'Haxe|build.hxml' USAGE.md; id; which sudo; cat /etc/os-release | head",
+      "exitCode": 0
+    },
+    {
+      "command": "curl -fsSL https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz -o /tmp/ai-haxe.tgz && mkdir -p /tmp/ai-haxe && tar xzf /tmp/ai-haxe.tgz -C /tmp/ai-haxe --strip-components=1 && /tmp/ai-haxe/haxe --version",
+      "exitCode": 0
+    },
+    {
+      "command": "sed -n '377,434p;480,510p;779,852p' src/extension/Main.hx; rg -n 'knownIdle|function start|unknown|locked|authorized|active =' src/extension/Main.hx; head -40 test/SidebarInboxTest.hx; rg Sidebar test/TestMain.hx",
+      "exitCode": 0
+    },
+    {
+      "command": "sed -n '1,18p;372,376p;458,479p;530,552p;646,666p' src/extension/Main.hx; rg 'typedef Response|typedef TaskState|var (locked|canCancel)' src/shared/Protocol.hx; rg 'startReason|autoStartStatus|receiveTask' test/SidebarInboxTest.hx | head",
+      "exitCode": 0
+    },
+    {
+      "command": "rg 'TaskSafety|runnerIdle|automationFeedback|canReceive' src/extension/Main.hx; cat src/shared/TaskSafety.hx; grep -A19 'typedef Response' src/shared/Protocol.hx; sed -n '119,123p' USAGE.md",
+      "exitCode": 0
+    },
+    {
+      "command": "grep -A17 'class TaskSafety' src/shared/Protocol.hx; rg 'typedef TaskConfig' src/shared/Protocol.hx; rg 'chat:|var chat' src/extension/Main.hx",
+      "exitCode": 0
+    },
+    {
+      "command": "cat src/extension/Main.hx",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/ai-haxe:$PATH && haxe --version && haxe build.hxml",
+      "exitCode": 0
+    },
+    {
+      "command": "git status --short; grep -A19 'typedef TaskState' src/shared/Protocol.hx; rg -n 'SidebarInboxTest' test/TestMain.hx; rg 'directory|state\\.' src/extension/SidebarDecision.hx | grep directory",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/ai-haxe:$PATH && haxe --version && haxe build.hxml",
+      "exitCode": 0
+    },
+    {
+      "command": "node build/test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    },
+    {
+      "command": "mkdir -p experiments/003",
+      "exitCode": 0
+    }
+  ]
+}
