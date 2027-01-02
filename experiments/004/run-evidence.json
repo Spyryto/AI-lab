@@ -1,0 +1,101 @@
+{
+  "branch": "experiment/004-run-01",
+  "initialHead": "bd30f8c35d4cd631ca5e26f3f3fc7e3b690eec10",
+  "verifiedBase": "ab023996bcd60cf7bbcf45135f0116ec8df03c29",
+  "configuredModel": null,
+  "effectiveModel": null,
+  "effort": null,
+  "tokens": null,
+  "versions": {
+    "haxe": "4.3.7",
+    "node": "v24.22.3"
+  },
+  "decisions": [
+    "SidebarDecisions usa lo stesso blocco per canReceive e receive dopo il controllo JSON e prima di armingBlock. In assenza di blocco restituisce testo vuoto e livello idle.",
+    "La sidebar usa feedback e gli stili esistenti. aria-describedby associa il pulsante allo stato accessibile.",
+    "Test Haxe con blocchi sovrapposti e sidebar simulata per le transizioni di testo, livello e disponibilità."
+  ],
+  "limits": [
+    "Haxe inizialmente assente, compilatore ufficiale estratto in /tmp. Node 24 disponibile al posto di Node 22 documentato.",
+    "La ricerca della directory experiments/004 ha restituito 2 perché la directory ancora non esisteva.",
+    "Suite offline superata con Firefox simulato. Nessuna prova con lettore di schermo, Codex reale o dati utente. Nessuna distribuzione."
+  ],
+  "commands": [
+    {
+      "command": "git rev-parse HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "git status --porcelain",
+      "exitCode": 0
+    },
+    {
+      "command": "git fetch --no-tags --no-recurse-submodules origin refs/heads/experiment/004-run-01",
+      "exitCode": 0
+    },
+    {
+      "command": "git rev-parse FETCH_HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "git switch -c experiment/004-run-01 FETCH_HEAD && git rev-parse HEAD && git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "cat AGENTS.md && ls && rg -n 'autoStartStatus|canReceive' -g '*.hx' -g '!experiments/**'",
+      "exitCode": 0
+    },
+    {
+      "command": "haxe --version",
+      "exitCode": 127
+    },
+    {
+      "command": "node --version",
+      "exitCode": 0
+    },
+    {
+      "command": "cat src/extension/SidebarDecisions.hx test/SidebarDecisionsTest.hx && rg -n 'receiveTask|autoStartStatus|function feedback|Ricevi incarico' extension src/extension/Main.hx USAGE.md test/SidebarInboxTest.hx && cat build.hxml && which apt-get && apt-cache policy haxe && id && find src test extension -name AGENTS.md",
+      "exitCode": 0
+    },
+    {
+      "command": "rg -n 'Haxe|haxe' README.md && sed -n '78,94p' extension/sidebar.html && sed -n '50,70p' extension/sidebar.css && sed -n '815,832p' src/extension/Main.hx && sed -n '1,100p;282,320p' test/SidebarInboxTest.hx && ls /opt && uname -m && ls -d experiments/004",
+      "exitCode": 2
+    },
+    {
+      "command": "rg -n 'haxe|Haxe' USAGE.md && curl -fsIL https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz | head && cat /etc/os-release && ls /usr/lib/x86_64-linux-gnu/libpcre*",
+      "exitCode": 0
+    },
+    {
+      "command": "mkdir /tmp/ai-lab-haxe437 && curl -fsSL https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz -o /tmp/ai-lab-haxe437/haxe.tar.gz && tar -xzf /tmp/ai-lab-haxe437/haxe.tar.gz --strip-components=1 -C /tmp/ai-lab-haxe437 && /tmp/ai-lab-haxe437/haxe --version",
+      "exitCode": 0
+    },
+    {
+      "command": "sed -n '121,190p' test/SidebarInboxTest.hx && rg -n 'sidebar.html|timeout\\(' test && git status --short",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe --version && haxe build.hxml",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check && git diff --stat",
+      "exitCode": 0
+    },
+    {
+      "command": "node build/test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check && rg -A1 'id=\"receiveTask\" aria-describedby=\"receiveReason\"' extension/sidebar.html && git status --short && git rev-parse HEAD && git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "mkdir -p experiments/004",
+      "exitCode": 0
+    }
+  ]
+}

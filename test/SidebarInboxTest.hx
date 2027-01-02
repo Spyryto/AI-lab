@@ -12,7 +12,9 @@ class SidebarInboxTest {
                 fields.set(id, {
                     value:"", checked:false, textContent:"",
                     appendChild:function(_) {},
-                    setAttribute:function(_, _) {},
+                    setAttribute:function(name:String, value:String) {
+                        if (name == "data-level") field(id).level = value;
+                    },
                     addEventListener:function(_, callback:Dynamic) listeners.push(callback),
                     edit:function() {
                         for (callback in listeners) callback(null);
@@ -20,6 +22,11 @@ class SidebarInboxTest {
                 });
             }
             return fields.get(id);
+        }
+        function receiveReason(message:String, level:String) {
+            var reason = field("receiveReason");
+            check(reason.textContent == message && reason.level == level && field("receiveTask").disabled == (message != ""),
+                "Stato di Ricevi: " + level + " " + message);
         }
         var tick:Void->Void = null;
         var timeout:Void->Void = null;
@@ -132,12 +139,14 @@ class SidebarInboxTest {
         field("directory").value = "repo";
         field("directory").edit();
         check(tick == null && !field("autoReceive").checked, "ricezione disattivata all'apertura");
+        receiveReason("", "idle");
         enable();
         var before = messages.length;
         field("taskJson").value = "{}";
         field("taskJson").oninput(null);
         check(field("receiveTask").disabled && field("autoStart").disabled &&
             field("autoStartStatus").textContent == "Ricezione manuale bloccata dal JSON.", "JSON nella sidebar");
+        receiveReason("Ricezione manuale bloccata dal JSON.", "warn");
         field("receiveTask").onclick(null);
         check(messages.length == before, "ricezione manuale bloccata anche nel gestore");
         tick();
@@ -146,6 +155,7 @@ class SidebarInboxTest {
         field("taskJson").value = "  ";
         field("taskJson").oninput(null);
         check(!field("receiveTask").disabled && !field("autoStart").disabled, "spazi senza bozza JSON");
+        receiveReason("", "idle");
         before = messages.length;
         state(true);
         tick();
@@ -153,10 +163,13 @@ class SidebarInboxTest {
         state(false);
         tick();
         tick();
+        receiveReason("Lettura inbox…", "active");
         timeout();
+        receiveReason("Ricezione in ritardo.", "warn");
         tick();
         check(messages.length == before + 1, "nessuna sovrapposizione anche dopo timeout");
         receive("late");
+        receiveReason("", "idle");
         check(field("prompt").value == "", "risposta tardiva ignorata");
         tick();
         receive("A");
@@ -176,6 +189,7 @@ class SidebarInboxTest {
         refreshUnknown();
         check(!field("receiveTask").disabled && field("autoStartStatus").textContent == "Avvio automatico in attesa di verifica.",
             "esito ignoto senza lock permette la ricezione");
+        receiveReason("", "idle");
         check(!field("unlockPanel").hidden && field("start").disabled && field("autoStart").disabled,
             "verifica richiesta anche senza lock");
         field("acknowledge").onclick(null);

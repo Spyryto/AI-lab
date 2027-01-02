@@ -37,6 +37,7 @@ class SidebarDecisions {
     public final profilesAvailable:Bool;
     public final start:Feedback;
     public final canStart:Bool;
+    public final receive:Feedback;
     public final canReceive:Bool;
     public final canPoll:Bool;
     public final canTogglePolling:Bool;
@@ -74,6 +75,7 @@ class SidebarDecisions {
         canPoll = block == null && !state.chatPending;
         if (block == null && state.jsonDraft) block = feedback("Ricezione manuale bloccata dal JSON.", "warn");
         canReceive = block == null;
+        receive = block != null ? block : feedback("", "idle");
         if (block == null) block = armingBlock(state, verified);
         // An armed checkbox must remain available for revoking consent.
         canToggleAutoStart = state.autoStart || block == null;

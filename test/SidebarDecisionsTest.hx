@@ -19,6 +19,8 @@ class SidebarDecisionsTest {
             var result = new SidebarDecisions(state);
             check(result.canStart == start && result.canReceive == receive &&
                 result.canPoll == poll && result.canToggleAutoStart == toggle, label);
+            if (receive) check(result.receive.message == "" && result.receive.level == "idle",
+                "Ricevi senza motivo: " + label);
         }
         function messages(start:String, automation:String, startLevel:String, automationLevel:String) {
             var result = new SidebarDecisions(state);
@@ -47,6 +49,7 @@ class SidebarDecisionsTest {
         expect(true, true, true, false, "campi modificati");
         state.polling = false;
         messages("", "Attiva la ricezione per l’avvio automatico.", "warn", "idle");
+        expect(true, true, true, false, "timer spento e campi modificati");
 
         state = ready();
         state.current.locked = true;
@@ -97,5 +100,45 @@ class SidebarDecisionsTest {
         messages("Avvio in corso…", "Ricezione in attesa dei profili.", "active", "warn");
         state.connected = false;
         messages("Connetti il runner locale.", "Ricezione disconnessa.", "idle", "idle");
+
+        function blocked(message:String, level:String) {
+            var result = new SidebarDecisions(state);
+            check(!result.canReceive && result.receive.message == message && result.receive.level == level,
+                "Ricevi: " + message);
+        }
+
+        // Remove one blocker at a time to check precedence even when several overlap.
+        state = ready();
+        state.connected = false;
+        state.fake = true;
+        state.profilesReady = false;
+        state.hasDirectory = false;
+        state.receiving = true;
+        state.inboxTimedOut = true;
+        state.current.locked = true;
+        state.branchesLoading = true;
+        state.jsonDraft = true;
+        blocked("Ricezione disconnessa.", "idle");
+        state.connected = true;
+        blocked("Ricezione disponibile solo con Codex reale.", "idle");
+        state.fake = false;
+        blocked("Ricezione in attesa dei profili.", "warn");
+        state.profilesReady = true;
+        blocked("Ricezione in attesa della directory.", "warn");
+        state.hasDirectory = true;
+        blocked("Ricezione in ritardo.", "warn");
+        state.inboxTimedOut = false;
+        blocked("Lettura inbox…", "active");
+        state.autoStart = true;
+        blocked("Verifica dell’incarico iniziale…", "active");
+        state.receiving = false;
+        blocked("Ricezione in attesa del runner.", "warn");
+        state.current.locked = false;
+        blocked("Ricezione in attesa delle verifiche.", "warn");
+        state.branchesLoading = false;
+        state.diagnosing = true;
+        blocked("Ricezione in attesa delle verifiche.", "warn");
+        state.diagnosing = false;
+        blocked("Ricezione manuale bloccata dal JSON.", "warn");
     }
 }
