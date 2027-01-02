@@ -81,7 +81,8 @@
   </section>
   <section>
     <h2>Incarico</h2>
-    <button id="receiveTask">Ricevi incarico</button>
+    <button id="receiveTask" aria-describedby="receiveReason">Ricevi incarico</button>
+    <div id="receiveReason" role="status"></div>
     <label class="check"><input type="checkbox" id="autoReceive" autocomplete="off"> Ricevi automaticamente</label>
     <label class="check"><input type="checkbox" id="autoStart" autocomplete="off"> Avvia automaticamente</label>
     <div id="autoStartStatus" role="status"></div>

@@ -12,7 +12,7 @@ class SidebarInboxTest {
                 fields.set(id, {
                     value:"", checked:false, textContent:"",
                     appendChild:function(_) {},
-                    setAttribute:function(_, _) {},
+                    setAttribute:function(name:String, value:String) Reflect.setField(fields.get(id), name, value),
                     addEventListener:function(_, callback:Dynamic) listeners.push(callback),
                     edit:function() {
                         for (callback in listeners) callback(null);
@@ -93,7 +93,16 @@ class SidebarInboxTest {
         };
         var context = {window:window, browser:browser, setInterval:function(_, _) return 0};
         var source = Fs.readFileSync("build/sidebar.js", "utf8");
+        var html = Fs.readFileSync("extension/sidebar.html", "utf8");
+        check(html.indexOf('id="receiveTask" aria-describedby="receiveReason"') >= 0 &&
+            html.indexOf('id="receiveReason" role="status"') >= 0, "stato accessibile associato a Ricevi");
         js.Syntax.code("require('node:vm').runInNewContext({0}, {1})", source, context);
+
+        function checkReason(message:String, level:String) {
+            var reason = field("receiveReason");
+            check(field("receiveTask").disabled == (message != "") && reason.textContent == message &&
+                Reflect.field(reason, "data-level") == level, "stato di Ricevi: " + message + " (" + level + ")");
+        }
 
         function state(locked:Bool, ?task:Dynamic) {
             reply({kind:"state", locked:locked, canCancel:task != null, task:task, message:""});
@@ -132,20 +141,25 @@ class SidebarInboxTest {
         field("directory").value = "repo";
         field("directory").edit();
         check(tick == null && !field("autoReceive").checked, "ricezione disattivata all'apertura");
+        checkReason("", "idle");
         enable();
         var before = messages.length;
         state(true);
         tick();
         check(messages.length == before, "runner bloccato");
+        checkReason("Ricezione in attesa del runner.", "warn");
         state(false);
         tick();
+        checkReason("Lettura inbox…", "active");
         tick();
         timeout();
+        checkReason("Ricezione in ritardo.", "warn");
         check(field("receiveTask").disabled && field("autoStartStatus").textContent == "Ricezione in ritardo.",
             "timeout visibile senza riabilitare Ricevi");
         tick();
         check(messages.length == before + 1, "nessuna sovrapposizione anche dopo timeout");
         receive("late");
+        checkReason("", "idle");
         check(field("prompt").value == "", "risposta tardiva ignorata");
         tick();
         receive("A");

@@ -1,0 +1,104 @@
+{
+  "branch": "experiment/004-run-02",
+  "baseCommit": "ef4d4ac3220856e10c5e2751ffa9e8d56648a268",
+  "initialHead": "bd30f8c35d4cd631ca5e26f3f3fc7e3b690eec10",
+  "configuredModel": null,
+  "effectiveModel": null,
+  "effort": null,
+  "tokens": null,
+  "versions": {
+    "haxe": "4.3.7",
+    "node": "v24.22.3"
+  },
+  "decisions": [
+    "SidebarDecisions conserva il primo avviso allo stesso punto in cui determina canReceive, dopo il controllo JSON e prima dei vincoli di automazione.",
+    "La sidebar usa feedback per testo e data-level dello stato associato al pulsante tramite aria-describedby. Nessun cambiamento alle richieste o alle protezioni native."
+  ],
+  "limits": [
+    "Haxe assente dal PATH iniziale, estratto in /tmp. Node 24 invece del 22 indicato nella guida.",
+    "Test offline con Firefox simulato, senza verifica manuale in Firefox o con lettore di schermo. Nessun Codex reale, dato utente o distribuzione."
+  ],
+  "result": "Build e suite offline superate. git diff --check superato.",
+  "commands": [
+    {
+      "command": "git rev-parse HEAD && git branch --show-current && git status --short",
+      "exitCode": 0
+    },
+    {
+      "command": "git fetch --no-tags origin refs/heads/experiment/004-run-02",
+      "exitCode": 0
+    },
+    {
+      "command": "git rev-parse FETCH_HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "git switch -c experiment/004-run-02 FETCH_HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "git rev-parse HEAD && git branch --show-current && git status --short",
+      "exitCode": 0
+    },
+    {
+      "command": "cat AGENTS.md && ls",
+      "exitCode": 0
+    },
+    {
+      "command": "haxe --version",
+      "exitCode": 127
+    },
+    {
+      "command": "node --version",
+      "exitCode": 0
+    },
+    {
+      "command": "rg -n 'autoStartStatus|canReceive|Ricevi incarico' -g '*.hx' -g '*.html' -g 'README.md' -g '!experiments/**'",
+      "exitCode": 0
+    },
+    {
+      "command": "cat src/extension/SidebarDecisions.hx build.hxml; rg -n 'haxe|Haxe|Ricevi incarico' README.md USAGE.md; rg -n 'autoStartStatus|startReason|receiveTask|feedback\\(' extension/*.css extension/sidebar.html test/SidebarInboxTest.hx src/extension/Main.hx; apt-cache policy haxe; id",
+      "exitCode": 0
+    },
+    {
+      "command": "cat test/SidebarDecisionsTest.hx; sed -n '110,180p;264,310p' test/SidebarInboxTest.hx; sed -n '810,815p' src/extension/Main.hx; sed -n '79,91p' extension/sidebar.html; find /opt /usr/local -name haxe; curl -sIL https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz | grep HTTP",
+      "exitCode": 0
+    },
+    {
+      "command": "mkdir /tmp/ai-lab-haxe437 && curl -fsSL https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz | tar -xz --strip-components=1 -C /tmp/ai-lab-haxe437 && /tmp/ai-lab-haxe437/haxe --version",
+      "exitCode": 0
+    },
+    {
+      "command": "head -85 test/SidebarInboxTest.hx; rg 'data-level|status' extension/sidebar.css; rg --files src test extension -g AGENTS.md; git check-ignore experiments/004/run-evidence.json || true",
+      "exitCode": 0
+    },
+    {
+      "command": "sed -n '89,112p' test/SidebarInboxTest.hx; git status --short; test ! -e experiments/004/run-evidence.json",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe --version",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe build.hxml",
+      "exitCode": 0
+    },
+    {
+      "command": "node build/test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --stat && git status --short && git branch --show-current && git rev-parse HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "mkdir -p experiments/004",
+      "exitCode": 0
+    }
+  ]
+}

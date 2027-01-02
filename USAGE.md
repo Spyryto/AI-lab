@@ -33,6 +33,8 @@ Seleziona **Fake Codex · offline**, lascia la directory vuota e premi **Avvia**
 
 ## Ricevi incarico
 
+Quando **Ricevi incarico** è disabilitato, sotto il pulsante compare il primo motivo del blocco. Lo stato dell’automazione resta separato.
+
 Pubblica un file UTF-8 `task.json` nella radice del ramo `runner-inbox` di `origin`. Esempio per un profilo Cloud
 
 ```json

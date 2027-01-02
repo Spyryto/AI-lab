@@ -37,6 +37,7 @@ class SidebarDecisions {
     public final needsUnlock:Bool;
     public final canTogglePolling:Bool;
     public final canReceive:Bool;
+    public final receiveReason:Notice;
     public final canPoll:Bool;
     public final canToggleAutoStart:Bool;
     public final automation:Notice;
@@ -76,7 +77,7 @@ class SidebarDecisions {
             state.diagnosing || state.diskProfilesLoading || state.chatBusy;
         startLevel = !state.connected ? "idle" : active ? "active" : "warn";
 
-        // Each stage keeps the first applicable notice for the automation status.
+        // Each stage keeps the first applicable notice for the commands that follow.
         var block:Null<Notice> = null;
         if (!state.connected) block = notice("Ricezione disconnessa.", "idle");
         else if (state.fake) block = notice("Ricezione disponibile solo con Codex reale.", "idle");
@@ -99,6 +100,7 @@ class SidebarDecisions {
         canPoll = block == null && !state.chatPending;
         if (block == null && state.jsonDraft) block = notice("Ricezione manuale bloccata dal JSON.");
         canReceive = block == null;
+        receiveReason = canReceive ? notice("", "idle") : block;
 
         if (canReceive) {
             if (!state.polling) block = notice("Attiva la ricezione per l’avvio automatico.", "idle");

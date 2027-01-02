@@ -16,6 +16,15 @@ class SidebarDecisionsTest {
     public static function run(check:(Bool, String)->Void):Void {
         var state = ready();
         function decide() return new SidebarDecisions(state);
+        function expectReceive(message:String = "", level:String = "idle") {
+            var decision = decide();
+            check(decision.canReceive == (message == "") && decision.receiveReason.message == message &&
+                decision.receiveReason.level == level, "Ricevi: " + message + " (" + level + ")");
+            if (message != "") {
+                check(decision.automation.message == message && decision.automation.level == level,
+                    "stesso avviso per l’automazione: " + message);
+            }
+        }
         function blocked(label:String) {
             var result = decide();
             check(result.startReason != "" && !result.canReceive && !result.canPoll &&
@@ -38,6 +47,7 @@ class SidebarDecisionsTest {
         blocked("task in corso senza lock");
         state.current.task.status = Unknown;
         state.current.task.inactiveConfirmedFor = "other";
+        expectReceive();
         result = decide();
         check(result.needsUnlock && result.canReceive && result.canPoll && !result.canToggleAutoStart &&
             result.startReason == "Verifica il task precedente e sblocca il nuovo avvio.",
@@ -49,6 +59,7 @@ class SidebarDecisionsTest {
 
         state = ready();
         state.chatPending = true;
+        expectReceive();
         result = decide();
         check(result.canReceive && !result.canPoll && !result.canToggleAutoStart &&
             result.startReason == "Invia o archivia la notifica prima di avviare.", "notifica pendente");
@@ -59,6 +70,7 @@ class SidebarDecisionsTest {
         state.chatBusy = false;
         state.prompt = " ";
         state.draft = true;
+        expectReceive();
         check(decide().canReceive && !decide().canToggleAutoStart && decide().canPoll, "bozza nei campi");
         state.jsonDraft = true;
         result = decide();
@@ -68,6 +80,7 @@ class SidebarDecisionsTest {
         check(decide().automation.message == "Ricezione manuale bloccata dal JSON.", "JSON prima del timer");
         state.jsonDraft = false;
         state.draft = false;
+        expectReceive();
         check(decide().startReason == "Scrivi un incarico." && !decide().canToggleAutoStart &&
             decide().automation.level == "idle", "timer spento");
         state.polling = true;
@@ -104,5 +117,46 @@ class SidebarDecisionsTest {
         check(decide().automation.message == "Lettura inbox…", "origine già stabilita");
         state.inboxTimedOut = true;
         check(decide().automation.level == "warn" && !decide().canReceive, "timeout non libera la ricezione");
+
+        // Remove one blocker at a time to exercise priority with overlapping conditions.
+        state = ready();
+        state.connected = false;
+        state.fake = true;
+        state.profilesReady = false;
+        state.directory = " ";
+        state.receiving = true;
+        state.inboxTimedOut = true;
+        state.current.locked = true;
+        state.branchesLoading = true;
+        state.diagnosing = true;
+        state.jsonDraft = true;
+        expectReceive("Ricezione disconnessa.");
+        state.connected = true;
+        expectReceive("Ricezione disponibile solo con Codex reale.");
+        state.fake = false;
+        expectReceive("Ricezione in attesa dei profili.", "warn");
+        state.profilesReady = true;
+        state.diskProfilesLoading = true;
+        expectReceive("Ricezione in attesa dei profili.", "warn");
+        state.diskProfilesLoading = false;
+        expectReceive("Ricezione in attesa della directory.", "warn");
+        state.directory = "repo";
+        expectReceive("Ricezione in ritardo.", "warn");
+        state.inboxTimedOut = false;
+        expectReceive("Lettura inbox…", "active");
+        state.autoStart = true;
+        expectReceive("Verifica dell’incarico iniziale…", "active");
+        state.receiving = false;
+        expectReceive("Ricezione in attesa del runner.", "warn");
+        state.current.locked = false;
+        state.diagnosing = false;
+        expectReceive("Ricezione in attesa delle verifiche.", "warn");
+        state.branchesLoading = false;
+        state.diagnosing = true;
+        expectReceive("Ricezione in attesa delle verifiche.", "warn");
+        state.diagnosing = false;
+        expectReceive("Ricezione manuale bloccata dal JSON.", "warn");
+        state.jsonDraft = false;
+        expectReceive();
     }
 }

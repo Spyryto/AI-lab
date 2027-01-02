@@ -792,6 +792,7 @@ class Main {
         button("refreshBranches").disabled = !connected || pendingConfig != null || branchesLoading || running || diagnosing || startPending ||
             StringTools.trim(config.directory) == "";
         button("receiveTask").disabled = !decisions.canReceive;
+        feedback("receiveReason", decisions.receiveReason.message, decisions.receiveReason.level);
         input("autoReceive").disabled = !decisions.canTogglePolling;
         input("autoStart").disabled = !decisions.canToggleAutoStart;
         select().disabled = !profilesReady || diskProfilesLoading;
