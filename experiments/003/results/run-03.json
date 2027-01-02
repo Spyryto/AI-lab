@@ -1,0 +1,86 @@
+{
+  "run": "03",
+  "assignmentId": "lab-036-exp003-run-03",
+  "branch": "experiment/003-run-03",
+  "base": "0d294b7c909ffda42a496ddfa4d27784c473f89f",
+  "commit": "cfac91cbd042e514721586453d8bbddd53c438bc",
+  "threadId": "6b38161e-dac8-83ed-a3f5-bcf0315eb06b",
+  "taskId": null,
+  "durationSeconds": null,
+  "runnerStatus": "unknown: Cloud stream disconnected; no reliable terminal event",
+  "commitVerified": true,
+  "commitMessage": "Separa le decisioni della sidebar dal DOM e verifica le priorità offline",
+  "quotaObservation": "Screenshot of five-hour window with 1% remaining; exhaustion as cause not confirmed.",
+  "changes": [
+    {
+      "path": "USAGE.md",
+      "additions": 2,
+      "deletions": 0
+    },
+    {
+      "path": "experiments/003/run-evidence.json",
+      "additions": 108,
+      "deletions": 0
+    },
+    {
+      "path": "src/extension/Main.hx",
+      "additions": 36,
+      "deletions": 59
+    },
+    {
+      "path": "src/extension/SidebarDecision.hx",
+      "additions": 112,
+      "deletions": 0
+    },
+    {
+      "path": "test/SidebarDecisionTest.hx",
+      "additions": 79,
+      "deletions": 0
+    },
+    {
+      "path": "test/TestMain.hx",
+      "additions": 1,
+      "deletions": 0
+    }
+  ],
+  "evidence": {
+    "path": "experiments/003/run-evidence.json",
+    "blob": "5f31ddb4b849b94f7890ce234ab1c8db73d4220b",
+    "versions": {
+      "haxe": "4.3.7",
+      "node": "v24.22.3"
+    },
+    "testReported": [
+      {
+        "command": "export PATH=/tmp/ai-haxe:$PATH && haxe --version && haxe build.hxml",
+        "exitCode": 0
+      },
+      {
+        "command": "export PATH=/tmp/ai-haxe:$PATH && haxe --version && haxe build.hxml",
+        "exitCode": 0
+      },
+      {
+        "command": "node build/test.js",
+        "exitCode": 0
+      },
+      {
+        "command": "git diff --check",
+        "exitCode": 0
+      }
+    ],
+    "evidenceStatus": "self-reported, independent verification pending",
+    "toolObservation": "No semantic exploration commands reported; agent states textual exploration was sufficient."
+  },
+  "model": {
+    "configured": {
+      "model": null,
+      "reasoningEffort": null
+    },
+    "effective": {
+      "model": null,
+      "reasoningEffort": null
+    },
+    "tokens": null
+  },
+  "evaluation": "pending common verification; do not redispatch solely because of stream disconnect"
+}
