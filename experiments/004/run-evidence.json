@@ -1,0 +1,124 @@
+{
+  "branch": "experiment/004-run-03",
+  "baseCommit": "cfac91cbd042e514721586453d8bbddd53c438bc",
+  "initialHead": "bd30f8c35d4cd631ca5e26f3f3fc7e3b690eec10",
+  "configuredModel": null,
+  "effectiveModel": null,
+  "effort": null,
+  "tokens": null,
+  "versions": {
+    "haxe": "4.3.7",
+    "node": "v24.22.3"
+  },
+  "decisions": [
+    "SidebarDecision determina in ordine il primo blocco. La disponibilità del timer precede i controlli transitori e il polling precede il controllo JSON.",
+    "canReceive e receive derivano dallo stesso blocco. L’automazione lo riusa prima delle proprie condizioni specifiche.",
+    "La sidebar usa feedback e data-level esistenti, con role=status e aria-describedby."
+  ],
+  "limits": [
+    "Haxe assente dal PATH iniziale, compilatore ufficiale della CI estratto in /tmp.",
+    "Test offline con Firefox simulato e FakeCodex. Nessuna verifica visiva o con lettore di schermo, nessun Codex reale, dato utente o distribuzione."
+  ],
+  "commands": [
+    {
+      "command": "git rev-parse HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "git fetch --no-tags origin refs/heads/experiment/004-run-03",
+      "exitCode": 0
+    },
+    {
+      "command": "git rev-parse FETCH_HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "git status --porcelain",
+      "exitCode": 0
+    },
+    {
+      "command": "git switch -c experiment/004-run-03 FETCH_HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "git rev-parse HEAD",
+      "exitCode": 0
+    },
+    {
+      "command": "git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "cat AGENTS.md",
+      "exitCode": 0
+    },
+    {
+      "command": "haxe --version",
+      "exitCode": 127
+    },
+    {
+      "command": "node --version",
+      "exitCode": 0
+    },
+    {
+      "command": "rg -n 'autoStartStatus|Ricevi incarico|canReceive' -g '!experiments/**' -g '!*.js' | head -80",
+      "exitCode": 0
+    },
+    {
+      "command": "cat src/extension/SidebarDecision.hx test/SidebarDecisionTest.hx build.hxml",
+      "exitCode": 0
+    },
+    {
+      "command": "rg -n 'sidebar.html|SidebarDecision|function feedback' test src/extension/Main.hx; sed -n '76,92p' extension/sidebar.html; apt-cache policy haxe; ls /opt",
+      "exitCode": 0
+    },
+    {
+      "command": "sed -n '798,832p' src/extension/Main.hx; rg -n 'sidebar|Sidebar|document' test; cat /etc/os-release; rg 'Haxe|haxe-version' README.md .github; find / -name haxe -type f 2>/dev/null | head",
+      "exitCode": 0
+    },
+    {
+      "command": "mktemp -d",
+      "exitCode": 0
+    },
+    {
+      "command": "head -170 test/SidebarInboxTest.hx",
+      "exitCode": 0
+    },
+    {
+      "command": "curl -fsSL https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz -o /tmp/tmp.r7SD8qyQ2n/haxe.tar.gz && tar -xzf /tmp/tmp.r7SD8qyQ2n/haxe.tar.gz --strip-components=1 -C /tmp/tmp.r7SD8qyQ2n",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/tmp.r7SD8qyQ2n:$PATH HAXE_STD_PATH=/tmp/tmp.r7SD8qyQ2n/std && haxe --version",
+      "exitCode": 0
+    },
+    {
+      "command": "export PATH=/tmp/tmp.r7SD8qyQ2n:$PATH HAXE_STD_PATH=/tmp/tmp.r7SD8qyQ2n/std && haxe build.hxml",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    },
+    {
+      "command": "git status --short",
+      "exitCode": 0
+    },
+    {
+      "command": "node build/test.js",
+      "exitCode": 0
+    },
+    {
+      "command": "rg -n 'data-level|Reason|Status' extension/sidebar.css; git diff --stat; git rev-parse HEAD; git branch --show-current",
+      "exitCode": 0
+    },
+    {
+      "command": "mkdir -p experiments/004",
+      "exitCode": 0
+    }
+  ]
+}

@@ -6,13 +6,16 @@ class SidebarInboxTest {
     public static function run(check:(Bool, String)->Void):Void {
         // Run the packaged sidebar code with a synchronous Firefox fixture and a manual clock.
         var fields = new Map<String, Dynamic>();
+        var levels = new Map<String, String>();
         function field(id:String):Dynamic {
             if (!fields.exists(id)) {
                 var listeners:Array<Dynamic> = [];
                 fields.set(id, {
                     value:"", checked:false, textContent:"",
                     appendChild:function(_) {},
-                    setAttribute:function(_, _) {},
+                    setAttribute:function(name:String, value:String) {
+                        if (name == "data-level") levels.set(id, value);
+                    },
                     addEventListener:function(_, callback:Dynamic) listeners.push(callback),
                     edit:function() {
                         for (callback in listeners) callback(null);
@@ -95,6 +98,12 @@ class SidebarInboxTest {
         var source = Fs.readFileSync("build/sidebar.js", "utf8");
         js.Syntax.code("require('node:vm').runInNewContext({0}, {1})", source, context);
 
+        function receiveStatus(message:String, level:String) {
+            check(field("receiveTask").disabled == (message != "") &&
+                field("receiveReason").textContent == message && levels.get("receiveReason") == level,
+                "stato Ricevi " + level + " " + message);
+        }
+
         function state(locked:Bool, ?task:Dynamic) {
             reply({kind:"state", locked:locked, canCancel:task != null, task:task, message:""});
         }
@@ -132,18 +141,23 @@ class SidebarInboxTest {
         field("directory").value = "repo";
         field("directory").edit();
         check(tick == null && !field("autoReceive").checked, "ricezione disattivata all'apertura");
+        receiveStatus("", "idle");
         enable();
         var before = messages.length;
         state(true);
+        receiveStatus("Ricezione in attesa del runner.", "warn");
         tick();
         check(messages.length == before, "runner bloccato");
         state(false);
         tick();
+        receiveStatus("Lettura inbox…", "active");
         tick();
         timeout();
+        receiveStatus("Ricezione in ritardo.", "warn");
         tick();
         check(messages.length == before + 1, "nessuna sovrapposizione anche dopo timeout");
         receive("late");
+        receiveStatus("", "idle");
         check(field("prompt").value == "", "risposta tardiva ignorata");
         tick();
         receive("A");
@@ -161,6 +175,7 @@ class SidebarInboxTest {
             reply({kind:"state", locked:false, canCancel:false, task:uncertain, message:""});
         }
         refreshUnknown();
+        receiveStatus("", "idle");
         check(!field("unlockPanel").hidden && field("start").disabled && field("autoStart").disabled,
             "verifica richiesta anche senza lock");
         field("acknowledge").onclick(null);

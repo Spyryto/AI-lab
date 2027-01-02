@@ -34,6 +34,7 @@ typedef SidebarFeedback = {
 class SidebarDecision {
     public final start:SidebarFeedback;
     public final canStart:Bool;
+    public final receive:SidebarFeedback;
     public final automation:SidebarFeedback;
     public final unknown:Bool;
     public final canReceive:Bool;
@@ -80,28 +81,32 @@ class SidebarDecision {
 
         var idle = runnerIdle(current, state.connected, state.startPending);
         var checking = state.branchesLoading || state.diagnosing;
-        canTogglePolling = state.connected && !profilesLoading && !state.fake && !noDirectory;
-        var inboxReady = canTogglePolling && !state.receiving && idle && !checking;
-        // A poll can observe a new ID even when a draft prevents importing it.
-        canPoll = inboxReady && !state.chatPending;
-        canReceive = inboxReady && !state.jsonDraft;
-        // Always allow disarming, including during a pending request.
-        canToggleAutoStart = state.autoStart || (state.polling && canReceive && verified && !state.chatPending && !state.draft);
-
-        // Message priority differs from manual start and from the disarm rule.
         function status(message:String, level:String):SidebarFeedback {
             return {message:message, level:level};
         }
-        if (!state.connected) automation = status("Ricezione disconnessa.", "idle");
-        else if (state.fake) automation = status("Ricezione disponibile solo con Codex reale.", "idle");
-        else if (profilesLoading) automation = status("Ricezione in attesa dei profili.", "warn");
-        else if (noDirectory) automation = status("Ricezione in attesa della directory.", "warn");
-        else if (state.receiving) {
-            if (state.inboxTimedOut) automation = status("Ricezione in ritardo.", "warn");
-            else automation = status(state.autoStart && state.baselineMissing ? "Verifica dell’incarico iniziale…" : "Lettura inbox…", "active");
-        } else if (!idle) automation = status("Ricezione in attesa del runner.", "warn");
-        else if (checking) automation = status("Ricezione in attesa delle verifiche.", "warn");
-        else if (state.jsonDraft) automation = status("Ricezione manuale bloccata dal JSON.", "warn");
+        var block:Null<SidebarFeedback> = null;
+        if (!state.connected) block = status("Ricezione disconnessa.", "idle");
+        else if (state.fake) block = status("Ricezione disponibile solo con Codex reale.", "idle");
+        else if (profilesLoading) block = status("Ricezione in attesa dei profili.", "warn");
+        else if (noDirectory) block = status("Ricezione in attesa della directory.", "warn");
+        canTogglePolling = block == null;
+
+        if (canTogglePolling) {
+            if (state.receiving) {
+                if (state.inboxTimedOut) block = status("Ricezione in ritardo.", "warn");
+                else block = status(state.autoStart && state.baselineMissing ? "Verifica dell’incarico iniziale…" : "Lettura inbox…", "active");
+            } else if (!idle) block = status("Ricezione in attesa del runner.", "warn");
+            else if (checking) block = status("Ricezione in attesa delle verifiche.", "warn");
+        }
+        // A poll can observe a new ID even when a draft prevents importing it.
+        canPoll = block == null && !state.chatPending;
+        if (block == null && state.jsonDraft) block = status("Ricezione manuale bloccata dal JSON.", "warn");
+        canReceive = block == null;
+        receive = block ?? status("", "idle");
+
+        // Always allow disarming, including during a pending request.
+        canToggleAutoStart = state.autoStart || (state.polling && canReceive && verified && !state.chatPending && !state.draft);
+        if (block != null) automation = block;
         else if (!state.polling) automation = status("Attiva la ricezione per l’avvio automatico.", "idle");
         else if (state.chatPending) automation = status("Ricezione automatica in pausa per la notifica.", "warn");
         else if (!verified) automation = status("Avvio automatico in attesa di verifica.", "warn");

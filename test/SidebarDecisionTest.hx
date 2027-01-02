@@ -19,6 +19,12 @@ class SidebarDecisionTest {
             var result = decide();
             check(result.canStart == start && result.canReceive == receive &&
                 result.canToggleAutoStart == toggle, label);
+            if (receive) check(result.receive.message == "" && result.receive.level == "idle", label + " senza blocco");
+        }
+        function blocked(message:String, level:String) {
+            var result = decide();
+            check(!result.canReceive && result.receive.message == message && result.receive.level == level &&
+                result.automation.message == message && result.automation.level == level, message);
         }
         availability(true, true, true, "runner libero");
         state.current.locked = true;
@@ -75,5 +81,37 @@ class SidebarDecisionTest {
         check(decide().automation.message == "Ricezione in attesa dei profili.", "profili prima del timeout");
         state.connected = false;
         check(decide().start.level == "idle" && decide().automation.level == "idle", "disconnessione prioritaria");
+
+        // Remove one blocker at a time to exercise priority with overlapping states.
+        state.fake = true;
+        state.directory = " ";
+        state.current.locked = true;
+        state.branchesLoading = true;
+        state.jsonDraft = true;
+        blocked("Ricezione disconnessa.", "idle");
+        state.connected = true;
+        blocked("Ricezione disponibile solo con Codex reale.", "idle");
+        state.fake = false;
+        blocked("Ricezione in attesa dei profili.", "warn");
+        state.diskProfilesLoading = false;
+        state.profilesReady = false;
+        blocked("Ricezione in attesa dei profili.", "warn");
+        state.profilesReady = true;
+        blocked("Ricezione in attesa della directory.", "warn");
+        state.directory = "repo";
+        blocked("Ricezione in ritardo.", "warn");
+        state.inboxTimedOut = false;
+        blocked("Verifica dell’incarico iniziale…", "active");
+        state.baselineMissing = false;
+        blocked("Lettura inbox…", "active");
+        state.receiving = false;
+        blocked("Ricezione in attesa del runner.", "warn");
+        state.current.locked = false;
+        blocked("Ricezione in attesa delle verifiche.", "warn");
+        state.branchesLoading = false;
+        state.diagnosing = true;
+        blocked("Ricezione in attesa delle verifiche.", "warn");
+        state.diagnosing = false;
+        blocked("Ricezione manuale bloccata dal JSON.", "warn");
     }
 }

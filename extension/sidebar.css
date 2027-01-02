@@ -55,7 +55,7 @@ select {
 :root [data-level="error"] { color: light-dark(#a32727, #ff9999); }
 :root [data-level="idle"] { color: var(--muted); }
 :root [data-level="active"] { color: light-dark(#155ca6, #89c5ff); }
-#autoStartStatus, #inboxStatus { font-size: 12px; overflow-wrap: anywhere; }
+#receiveReason, #autoStartStatus, #inboxStatus { font-size: 12px; overflow-wrap: anywhere; }
 #chatDismiss { margin-top: 6px; font-size: 12px; }
 .note, .warning { font-size: 12px; padding: 8px; border-radius: 5px; background: var(--background); }
 .warning { border: 1px solid light-dark(#d5a45d, #a2773c); }

@@ -803,6 +803,7 @@ class Main {
         button("refreshBranches").disabled = !connected || pendingConfig != null || branchesLoading || running || diagnosing || startPending ||
             StringTools.trim(config.directory) == "";
         button("receiveTask").disabled = !decision.canReceive;
+        feedback("receiveReason", decision.receive.message, decision.receive.level);
         input("autoReceive").disabled = !decision.canTogglePolling;
         input("autoStart").disabled = !decision.canToggleAutoStart;
         select().disabled = !profilesReady || diskProfilesLoading;
