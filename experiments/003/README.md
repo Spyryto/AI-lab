@@ -31,3 +31,18 @@ Limiti: singola run per trattamento; modello, effort e token non osservati; setu
 [Piano](plan.json) · [Dati Haxe](context.json) · [Prompt effettivi](runs.json) · [Confronto statico](static-review.md) · [Risultati](results/).
 
 Collaudo: task f3748b8b-2af8-440b-9c91-6596a339a3fa, 259 s, thread 6b381181-0528-83ed-863e-8950f5180062, commit `0ee0776b54b621a5c39a37ebc5b98bb3b0bd95a9`.
+
+## Estensione 003 bis — suggerimento sul tooling
+
+Una terza sessione sullo stesso sorgente ha ricevuto solo il suggerimento di considerare gli strumenti semantici Haxe al bisogno, senza mappa. 348 parole nel [prompt](followup.json) (inclusa richiesta di metadati del modello). Dopo una disconnessione dello stream Cloud, è stato recuperato il commit `cfac91c`; durata e token del run non disponibili. Build, test e 27 osservazioni della fixture comune coincidono con baseline e run 01/02 (stesso SHA-256), in [verification-bis.json](verification-bis.json).
+
+| | 01: mappa | 02: controllo | 03: suggerimento |
+|---|---:|---:|---:|
+| Δ app | +109 | +84 | +89 |
+| Δ test | +117 | +113 | +80 |
+| Main.hx | 836 | 826 | 837 |
+| Verifica comune | OK | OK | OK |
+
+Il run 03 ha dichiarato sufficiente la ricerca testuale; non ha riportato query semantiche di esplorazione. Ha separato SidebarDecision, con disponibilità calcolate separatamente dalla catena dei motivi, pur preservando il comportamento verificato. Il suggerimento non ha quindi indotto l'uso dei tool in questo caso, né dimostrato un vantaggio misurabile. Nessun modello/effort effettivo è osservabile (valori null); non attribuire le differenze al modello. [Evidenza recuperata](results/run-03.json).
+
+Verifica bis: task 2470bdb1-2f78-42e3-832f-344a0f389802, 159 s, thread 6b38e1b4-6968-83ed-bd3c-aee577ed9071, commit `6e3dc723285d75f18a248034e960732dddf54123`. Il prossimo confronto usa le tre implementazioni come basi distinte, con identico incarico di manutenzione.
