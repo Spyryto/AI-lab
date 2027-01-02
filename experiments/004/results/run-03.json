@@ -1,0 +1,79 @@
+{
+  "run": "03",
+  "assignmentId": "lab-038-exp004-run-03",
+  "branch": "experiment/004-run-03",
+  "base": "cfac91cbd042e514721586453d8bbddd53c438bc",
+  "commit": "f6c5891da19d203f4b8d4837c3e3937c6a1b9f7b",
+  "taskId": "14f9252e-823c-4aa4-8f31-b96437b0cfbd",
+  "threadId": "6b38e580-f8d8-83ed-877d-ff4017239064",
+  "durationSeconds": 203,
+  "runnerStatus": "completed",
+  "commitVerified": true,
+  "commitMessage": "Mostra il motivo di blocco di Ricevi incarico nella sidebar",
+  "changes": [
+    {
+      "path": "USAGE.md",
+      "additions": 2,
+      "deletions": 0
+    },
+    {
+      "path": "experiments/004/run-evidence.json",
+      "additions": 124,
+      "deletions": 0
+    },
+    {
+      "path": "extension/sidebar.css",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "path": "extension/sidebar.html",
+      "additions": 2,
+      "deletions": 1
+    },
+    {
+      "path": "src/extension/Main.hx",
+      "additions": 1,
+      "deletions": 0
+    },
+    {
+      "path": "src/extension/SidebarDecision.hx",
+      "additions": 24,
+      "deletions": 19
+    },
+    {
+      "path": "test/SidebarDecisionTest.hx",
+      "additions": 38,
+      "deletions": 0
+    },
+    {
+      "path": "test/SidebarInboxTest.hx",
+      "additions": 16,
+      "deletions": 1
+    }
+  ],
+  "evidence": {
+    "path": "experiments/004/run-evidence.json",
+    "blob": "b54a6c6e272eb293bd22396583defbeee2d9016e",
+    "versions": {
+      "haxe": "4.3.7",
+      "node": "v24.22.3"
+    },
+    "testReported": [
+      {
+        "command": "export PATH=/tmp/tmp.r7SD8qyQ2n:$PATH HAXE_STD_PATH=/tmp/tmp.r7SD8qyQ2n/std && haxe build.hxml",
+        "exitCode": 0
+      },
+      {
+        "command": "node build/test.js",
+        "exitCode": 0
+      }
+    ],
+    "evidenceStatus": "self-reported, independent verification pending"
+  },
+  "configuredModel": null,
+  "effectiveModel": null,
+  "effort": null,
+  "tokenUsage": null,
+  "evaluation": "pending comparison"
+}
