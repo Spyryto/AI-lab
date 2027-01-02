@@ -1,0 +1,79 @@
+{
+  "run": "02",
+  "assignmentId": "lab-038-exp004-run-02",
+  "branch": "experiment/004-run-02",
+  "base": "ef4d4ac3220856e10c5e2751ffa9e8d56648a268",
+  "commit": "1ad0204a506553b411f66424fbb4ac3a0eb07adb",
+  "taskId": "1a3ea2f8-a9c8-452a-a17e-3e808c004370",
+  "threadId": "6b38e487-7618-83ed-9a04-918ed6b4907e",
+  "durationSeconds": 208,
+  "runnerStatus": "completed",
+  "commitVerified": true,
+  "commitMessage": "Mostra il motivo del blocco di Ricevi incarico nella sidebar",
+  "changes": [
+    {
+      "path": "USAGE.md",
+      "additions": 2,
+      "deletions": 0
+    },
+    {
+      "path": "experiments/004/run-evidence.json",
+      "additions": 104,
+      "deletions": 0
+    },
+    {
+      "path": "extension/sidebar.css",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "path": "extension/sidebar.html",
+      "additions": 2,
+      "deletions": 1
+    },
+    {
+      "path": "src/extension/Main.hx",
+      "additions": 1,
+      "deletions": 0
+    },
+    {
+      "path": "src/extension/SidebarDecisions.hx",
+      "additions": 3,
+      "deletions": 1
+    },
+    {
+      "path": "test/SidebarDecisionsTest.hx",
+      "additions": 54,
+      "deletions": 0
+    },
+    {
+      "path": "test/SidebarInboxTest.hx",
+      "additions": 15,
+      "deletions": 1
+    }
+  ],
+  "evidence": {
+    "path": "experiments/004/run-evidence.json",
+    "blob": "7524cac33fa3a14317961fd208906682e121a060",
+    "versions": {
+      "haxe": "4.3.7",
+      "node": "v24.22.3"
+    },
+    "testReported": [
+      {
+        "command": "export PATH=/tmp/ai-lab-haxe437:$PATH && haxe build.hxml",
+        "exitCode": 0
+      },
+      {
+        "command": "node build/test.js",
+        "exitCode": 0
+      }
+    ],
+    "evidenceStatus": "self-reported, independent verification pending"
+  },
+  "configuredModel": null,
+  "effectiveModel": null,
+  "effort": null,
+  "tokenUsage": null,
+  "evaluation": "pending comparison"
+}
